@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import { AiProviderId, PlatformType } from '../../types/cms';
 import { PageHeader, Panel, Segmented, field, fieldLabel, linkButton, primaryButton, secondaryButton } from '../ui/Page';
 import { AiProvidersPanel } from './AiProvidersPanel';
+import { WorkspacePhoto } from './WorkspacePhoto';
 
 type SectionId = 'general' | 'pillars' | 'platforms' | 'targets' | 'permissions' | 'cdn' | 'ai';
 
@@ -59,7 +60,7 @@ function isValidTimezone(value: string) {
 export const SettingsView: React.FC = () => {
   const {
     settings, settingsCanManage: canManage, settingsLoading, updateSettings, resetSettings,
-    activeWorkspaceId, members, showToast, setActiveTab,
+    activeWorkspaceId, currentWorkspace, members, showToast, setActiveTab,
   } = useCMS();
 
   const [activeSection, setActiveSection] = useState<SectionId>('general');
@@ -67,6 +68,8 @@ export const SettingsView: React.FC = () => {
 
   // General
   const [orgName, setOrgName] = useState(settings.organizationName);
+  const savedDescription = currentWorkspace?.description ?? '';
+  const [description, setDescription] = useState(savedDescription);
   const [timezone, setTimezone] = useState(settings.timezone);
   const [productionCycle, setProductionCycle] = useState(settings.productionCycle);
   // Pillars
@@ -102,6 +105,8 @@ export const SettingsView: React.FC = () => {
     setAiTone(settings.aiDefaultTone);
     setEditingPillar(null);
   }, [settings]);
+
+  useEffect(() => { setDescription(savedDescription); }, [activeWorkspaceId, savedDescription]);
 
   const workspacePath = '/workspaces/' + encodeURIComponent(activeWorkspaceId);
 
@@ -155,7 +160,7 @@ export const SettingsView: React.FC = () => {
   }, [timezone]);
 
   // ---- General ----
-  const generalDirty = orgName !== settings.organizationName || timezone !== settings.timezone || productionCycle !== settings.productionCycle;
+  const generalDirty = description.trim() !== savedDescription || orgName !== settings.organizationName || timezone !== settings.timezone || productionCycle !== settings.productionCycle;
   const handleSaveGeneral = async (e: React.FormEvent) => {
     e.preventDefault();
     if (orgName.trim().length < 2) {
@@ -166,7 +171,7 @@ export const SettingsView: React.FC = () => {
       showToast('error', 'Invalid timezone', 'Use a name like Asia/Jakarta.');
       return;
     }
-    await save({ organizationName: orgName.trim(), timezone: timezone.trim(), productionCycle: productionCycle.trim() });
+    await save({ organizationName: orgName.trim(), description: description.trim(), timezone: timezone.trim(), productionCycle: productionCycle.trim() });
   };
 
   // ---- Pillars ----
@@ -288,10 +293,15 @@ export const SettingsView: React.FC = () => {
         <>
           <Panel title="General">
             <form onSubmit={handleSaveGeneral} className="max-w-xl space-y-4 p-5">
+              <WorkspacePhoto canManage={canManage} />
               <div>
                 <label htmlFor="settings-name" className={fieldLabel}>Workspace name</label>
                 <input id="settings-name" type="text" value={orgName} maxLength={160} disabled={!canManage} onChange={(e) => setOrgName(e.target.value)} className={field} />
                 <p className={help}>The workspace URL stays the same.</p>
+              </div>
+              <div>
+                <label htmlFor="settings-description" className={fieldLabel}>Description</label>
+                <textarea id="settings-description" rows={3} value={description} maxLength={2000} disabled={!canManage} onChange={(e) => setDescription(e.target.value)} className={field} />
               </div>
               <div>
                 <label htmlFor="settings-timezone" className={fieldLabel}>Timezone</label>
@@ -314,7 +324,7 @@ export const SettingsView: React.FC = () => {
           {canManage && (
             <Panel title="Reset settings">
               <div className="max-w-xl space-y-3 p-5 pt-1">
-                <p className="text-sm text-muted">Sets the timezone, pillars, platforms, weekly target and AI settings back to their defaults. The workspace name, content, members and media stay as they are.</p>
+                <p className="text-sm text-muted">Sets the timezone, pillars, platforms, weekly target and AI settings back to their defaults. The workspace name, photo, description, content, members and media stay as they are.</p>
                 <button
                   type="button"
                   onClick={() => {

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { BrandLogo } from '../../branding';
+import { WorkspaceMark } from '../ui/WorkspaceMark';
 
 export const Sidebar: React.FC = () => {
   const {
@@ -151,7 +152,9 @@ export const Sidebar: React.FC = () => {
             aria-expanded={isWorkspaceMenuOpen}
             title={currentWorkspace?.name}
           >
-            <BrandLogo className="h-7 w-7 shrink-0 rounded-lg" imageClassName={`h-8 shrink-0 rounded-lg ${sidebarOpen ? 'w-auto max-w-16' : 'w-8'}`} iconClassName="h-4 w-4" />
+            {currentWorkspace?.imageUrl
+              ? <WorkspaceMark workspace={currentWorkspace} className="h-8 w-8 rounded-lg" />
+              : <BrandLogo className="h-7 w-7 shrink-0 rounded-lg" imageClassName={`h-auto max-h-8 w-auto shrink-0 rounded-lg ${sidebarOpen ? 'max-w-16' : 'max-w-8'}`} iconClassName="h-4 w-4" />}
             {sidebarOpen && (
               <>
                 <span className="min-w-0 line-clamp-2 text-[15px] font-medium leading-[18px] tracking-[-.01em]">{currentWorkspace?.name ?? 'UniFlow'}</span>
@@ -184,9 +187,7 @@ export const Sidebar: React.FC = () => {
                       isActive ? 'bg-chip text-slate-900' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                     }`}
                   >
-                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${isActive ? 'bg-primary text-on-primary' : 'bg-slate-100 text-slate-500'}`}>
-                      <span className="text-xs font-bold">{workspace.name.slice(0, 1).toUpperCase()}</span>
-                    </span>
+                    <WorkspaceMark workspace={workspace} letters={1} className="h-7 w-7 rounded-lg text-xs" initialsClassName={isActive ? 'bg-primary text-on-primary' : 'bg-slate-100 text-slate-500'} />
 
                     <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                       {workspace.name}

@@ -31,6 +31,7 @@ interface WorkspaceRecord {
   slug: string;
   name: string;
   description: string;
+  imageUrl: string;
   role: string;
   accent: string;
   status: 'Active' | 'Draft';
@@ -165,6 +166,8 @@ interface CMSContextType {
   settingsLoading: boolean;
   updateSettings: (updates: SettingsUpdate) => Promise<boolean>;
   resetSettings: () => Promise<boolean>;
+  /** Saves a new workspace photo (data URL), or removes it when null. */
+  updateWorkspaceImage: (dataUrl: string | null) => Promise<boolean>;
   closeWeeklyPeriod: () => void;
 
   // Computed metrics
@@ -188,6 +191,7 @@ export interface SignedInUser {
 
 interface SettingsResponse {
   settings: CMSSettings;
+  workspace?: { description: string; imageUrl: string };
   canManage: boolean;
 }
 
@@ -316,9 +320,9 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (async () => {
       try {
         const { user } = await api<{ user: { id: string; name: string; email: string; avatarUrl?: string | null; isPlatformAdmin?: boolean } }>('/auth/me');
-        const { workspaces: rows } = await api<{ workspaces: Array<{ id: string; slug: string; name: string; description: string | null; role: string; memberCount: number; contentCount: number }> }>('/workspaces');
+        const { workspaces: rows } = await api<{ workspaces: Array<{ id: string; slug: string; name: string; description: string | null; imageUrl?: string; role: string; memberCount: number; contentCount: number }> }>('/workspaces');
         if (cancelled) return;
-        const loaded = rows.map((row) => ({ id: row.id, slug: row.slug, name: row.name, description: row.description || '', role: row.role, accent: '#7ED66F', status: 'Active' as const, contents: [], members: [], mediaAssets: [], activityLogs: [], settings: { ...INITIAL_SETTINGS, organizationName: row.name }, memberCount: row.memberCount, contentCount: row.contentCount }));
+        const loaded = rows.map((row) => ({ id: row.id, slug: row.slug, name: row.name, description: row.description || '', imageUrl: row.imageUrl || '', role: row.role, accent: '#7ED66F', status: 'Active' as const, contents: [], members: [], mediaAssets: [], activityLogs: [], settings: { ...INITIAL_SETTINGS, organizationName: row.name }, memberCount: row.memberCount, contentCount: row.contentCount }));
         setSignedInUser({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl || '', isPlatformAdmin: Boolean(user.isPlatformAdmin) });
         setWorkspaces(loaded);
         setIsAuthenticated(true);
@@ -337,7 +341,9 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!currentWorkspace) return;
     setMediaAssets(currentWorkspace.mediaAssets);
     setActivityLogs(currentWorkspace.activityLogs);
-  }, [currentWorkspace]);
+    // Only when another workspace opens: renaming it or changing its photo must not clear these lists.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentWorkspace?.id]);
 
   useEffect(() => {
     if (!isAuthenticated || !activeWorkspaceId) {
@@ -441,8 +447,8 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toggleSidebar = () => setSidebarOpen((prev) => !prev);
 
   const loadWorkspaces = async () => {
-    const { workspaces: rows } = await api<{ workspaces: Array<{ id: string; slug: string; name: string; description: string | null; role: string; memberCount: number; contentCount: number }> }>('/workspaces');
-    const loaded = rows.map((row) => ({ id: row.id, slug: row.slug, name: row.name, description: row.description || '', role: row.role, accent: '#7ED66F', status: 'Active' as const, contents: [], members: [], mediaAssets: [], activityLogs: [], settings: { ...INITIAL_SETTINGS, organizationName: row.name }, memberCount: row.memberCount, contentCount: row.contentCount }));
+    const { workspaces: rows } = await api<{ workspaces: Array<{ id: string; slug: string; name: string; description: string | null; imageUrl?: string; role: string; memberCount: number; contentCount: number }> }>('/workspaces');
+    const loaded = rows.map((row) => ({ id: row.id, slug: row.slug, name: row.name, description: row.description || '', imageUrl: row.imageUrl || '', role: row.role, accent: '#7ED66F', status: 'Active' as const, contents: [], members: [], mediaAssets: [], activityLogs: [], settings: { ...INITIAL_SETTINGS, organizationName: row.name }, memberCount: row.memberCount, contentCount: row.contentCount }));
     setWorkspaces(loaded);
     const last = localStorage.getItem(STORAGE_KEYS.LAST_WORKSPACE);
     const target = loaded.find((row) => row.id === last) || loaded[0];
@@ -500,6 +506,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       slug: row.slug,
       name: row.name,
       description: row.description,
+      imageUrl: '',
       role: row.role,
       accent: data.accent || '#7ED66F',
       status: 'Active',
@@ -975,7 +982,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSettings(result.settings);
     setSettingsCanManage(result.canManage);
     setWorkspaces((prev) => prev.map((workspace) => workspace.id === workspaceId
-      ? { ...workspace, name: result.settings.organizationName, settings: result.settings }
+      ? { ...workspace, name: result.settings.organizationName, settings: result.settings, ...result.workspace }
       : workspace));
   };
 
@@ -990,6 +997,22 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return true;
     } catch (error) {
       showToast('error', 'Settings were not saved', error instanceof Error ? error.message : 'Please try again.');
+      return false;
+    }
+  };
+
+  const updateWorkspaceImage = async (dataUrl: string | null) => {
+    if (!activeWorkspaceId) return false;
+    const workspaceId = activeWorkspaceId;
+    try {
+      const path = `/workspaces/${encodeURIComponent(workspaceId)}/image`;
+      const result = await api<SettingsResponse>(path, dataUrl ? { method: 'PUT', body: JSON.stringify({ dataUrl }) } : { method: 'DELETE' });
+      // Only the photo changed, so unsaved edits in the settings form stay as they are.
+      setWorkspaces((prev) => prev.map((workspace) => workspace.id === workspaceId ? { ...workspace, ...result.workspace } : workspace));
+      showToast('success', dataUrl ? 'Workspace photo updated' : 'Workspace photo removed');
+      return true;
+    } catch (error) {
+      showToast('error', 'Workspace photo was not saved', error instanceof Error ? error.message : 'Please try again.');
       return false;
     }
   };
@@ -1099,6 +1122,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         settingsLoading,
         updateSettings,
         resetSettings,
+        updateWorkspaceImage,
         closeWeeklyPeriod,
         debtSummaries,
         totalPublishedCount,

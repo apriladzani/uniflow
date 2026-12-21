@@ -197,4 +197,6 @@ export interface CMSSettings {
 export interface SettingsUpdate extends Partial<CMSSettings> {
   /** Also set every active member's weekly target to defaultWeeklyTarget. */
   applyWeeklyTargetToMembers?: boolean;
+  /** Short text shown on the workspace card. Stored on the workspace itself. */
+  description?: string;
 }

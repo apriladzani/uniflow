@@ -18,6 +18,7 @@ import { TeamManagementView } from './components/team/TeamManagementView';
 import { SettingsView } from './components/settings/SettingsView';
 import { AdminView } from './components/admin/AdminView';
 import { BrandLogo } from './branding';
+import { WorkspaceMark } from './components/ui/WorkspaceMark';
 import { GoogleSignInButton } from './components/auth/GoogleSignInButton';
 import { ForgotPasswordForm } from './components/auth/ForgotPasswordForm';
 import { AUTH_COPY, AuthLang, readAuthLang, saveAuthLang } from './components/auth/authCopy';
@@ -368,9 +369,7 @@ const WorkspaceSelectionScreen: React.FC = () => {
             >
               <div className="mb-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-lg text-sm font-bold text-on-primary" style={{ backgroundColor: workspace.accent }}>
-                    {workspace.name.slice(0, 2).toUpperCase()}
-                  </div>
+                  <WorkspaceMark workspace={workspace} className="h-11 w-11 rounded-lg text-sm" />
                   <div>
                     <div className="text-base font-semibold text-ink">{workspace.name}</div>
                     <div className="text-xs text-slate-500">{workspace.status}</div>
@@ -507,9 +506,7 @@ const WorkspaceManagementPage: React.FC = () => {
           {workspaces.map((workspace) => (
             <li key={workspace.id} className="flex items-center justify-between gap-4 p-4">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-on-primary" style={{ backgroundColor: workspace.accent }}>
-                  {workspace.name.slice(0, 2).toUpperCase()}
-                </span>
+                <WorkspaceMark workspace={workspace} className="h-10 w-10 rounded-lg text-sm" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-ink">{workspace.name}</p>
                   <p className="text-[13px] text-muted">{workspace.role}{workspace.description && `. ${workspace.description}`}</p>

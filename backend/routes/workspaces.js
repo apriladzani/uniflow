@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { hashToken } from '../security.js';
 import { createWorkspaceRecord } from '../workspaceSeed.js';
+import { workspaceImageKey, workspaceImageUrls } from '../workspaceImages.js';
 
 export const workspaceRouter = Router();
 const cookieName = 'uim_session';
@@ -42,7 +43,8 @@ workspaceRouter.get('/', async (request, response, next) => {
        WHERE m.user_id = ? AND m.status = 'active' ORDER BY w.updated_at DESC`,
       [request.user.id]
     );
-    response.json({ workspaces: rows.map((row) => ({ ...row, memberCount: Number(row.member_count), contentCount: Number(row.content_count) })) });
+    const imageUrls = await workspaceImageUrls(rows.map((row) => row.id));
+    response.json({ workspaces: rows.map((row) => ({ ...row, imageUrl: imageUrls.get(row.id) || '', memberCount: Number(row.member_count), contentCount: Number(row.content_count) })) });
   } catch (error) { next(error); }
 });
 
@@ -126,6 +128,27 @@ workspaceRouter.get('/slug/:workspaceSlug/content/:contentSlug', async (request,
     if (!rows.length) return response.status(404).json({ error: 'CONTENT_NOT_FOUND' });
     response.json({ workspaceId: rows[0].workspace_id, workspaceSlug: rows[0].workspace_slug, contentId: rows[0].content_id, contentSlug: rows[0].content_slug });
   } catch (error) { next(error); }
+});
+
+// Any active member can see the workspace photo.
+workspaceRouter.get('/:workspaceId/image', async (request, response, next) => {
+  try {
+    const [[image]] = await pool.execute(
+      `SELECT s.value_blob, s.value_mime FROM app_settings s
+       WHERE s.setting_key=? AND EXISTS (
+         SELECT 1 FROM workspace_members m WHERE m.workspace_id=? AND m.user_id=? AND m.status='active')`,
+      [workspaceImageKey(request.params.workspaceId), request.params.workspaceId, request.user.id]
+    );
+    if (!image?.value_blob) return response.status(404).end();
+    response.set('Content-Type', image.value_mime || 'image/jpeg');
+    response.set('X-Content-Type-Options', 'nosniff');
+    // The URL carries a version query, so a changed photo always gets a new URL.
+    response.set('Cache-Control', 'private, max-age=31536000, immutable');
+    response.send(image.value_blob);
+  } catch (error) {
+    if (error?.code === 'ER_NO_SUCH_TABLE') return response.status(404).end();
+    next(error);
+  }
 });
 
 workspaceRouter.get('/:workspaceId', async (request, response, next) => {

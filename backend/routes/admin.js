@@ -5,6 +5,7 @@ import { authenticateSession } from '../middleware/workspaceAccess.js';
 import { hashPassword } from '../security.js';
 import { slugify } from '../slug.js';
 import { createWorkspaceRecord } from '../workspaceSeed.js';
+import { workspaceImageKey } from '../workspaceImages.js';
 
 // Platform-wide administration. Separate from workspace roles: only users with
 // users.is_platform_admin = 1 can reach these routes, regardless of workspace membership.
@@ -347,6 +348,7 @@ adminRouter.delete('/workspaces/:workspaceId', async (request, response, next) =
     await connection.beginTransaction();
     for (const { name } of tables) await connection.query('DELETE FROM ?? WHERE workspace_id=?', [name, workspaceId]);
     await connection.execute('DELETE FROM workspaces WHERE id=?', [workspaceId]);
+    await connection.execute('DELETE FROM app_settings WHERE setting_key=?', [workspaceImageKey(workspaceId)]);
     await connection.commit();
     response.json({ ok: true });
   } catch (error) {
@@ -374,6 +376,17 @@ async function brandingInfo() {
     info[row.setting_key] = { url: `/api/branding/${row.setting_key}?v=${new Date(row.updated_at).getTime() || Date.now()}`, mime: row.value_mime, updatedAt: row.updated_at };
   }
   return info;
+}
+
+/** The logo uploaded in Admin, for places that cannot use its URL (emails). Null means the built-in logo. */
+export async function loadBrandLogo() {
+  try {
+    const [[row]] = await pool.execute("SELECT value_blob, value_mime FROM app_settings WHERE setting_key='logo' LIMIT 1");
+    return row?.value_blob ? { image: row.value_blob, mime: row.value_mime || 'image/png' } : null;
+  } catch (error) {
+    if (error?.code === 'ER_NO_SUCH_TABLE') return null;
+    throw error;
+  }
 }
 
 function brandingAsset(request, response) {

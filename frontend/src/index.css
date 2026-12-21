@@ -134,7 +134,7 @@
   box-shadow: 0 calc(6 * var(--u)) calc(18 * var(--u)) rgba(0, 0, 0, .25);
   flex-shrink: 0;
 }
-.auth-logo-image { width: auto; max-width: calc(180 * var(--u)); padding: calc(5 * var(--u)); }
+.auth-logo-image { width: auto; max-width: calc(180 * var(--u)); box-shadow: none; }
 .auth-logo-icon { width: calc(26 * var(--u)); height: calc(26 * var(--u)); }
 
 .auth-brand-name {

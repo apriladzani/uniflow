@@ -4,6 +4,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { pool } from '../db.js';
 import { passwordResetOtpEmail } from '../emails/passwordResetOtp.js';
 import { mailConfigured, sendMail } from '../mail.js';
+import { loadBrandLogo } from './admin.js';
 import { createOpaqueToken, hashPassword, hashToken, verifyPassword } from '../security.js';
 
 export const authRouter = Router();
@@ -290,6 +291,8 @@ function hashOtp(userId, otp) {
 }
 
 async function issuePasswordResetOtp(email) {
+  // A logo problem must never stop the reset email: fall back to the built-in one.
+  const logo = await loadBrandLogo().catch(() => null);
   const connection = await pool.getConnection();
   let message;
   let recipient;
@@ -321,7 +324,7 @@ async function issuePasswordResetOtp(email) {
     );
     await connection.commit();
     recipient = user.email;
-    message = passwordResetOtpEmail({ email: user.email, otp, expiresInMinutes: otpLifetimeMinutes, appUrl });
+    message = passwordResetOtpEmail({ email: user.email, otp, expiresInMinutes: otpLifetimeMinutes, appUrl, logo });
   } catch (error) {
     if (connection.inTransaction) await connection.rollback();
     throw error;

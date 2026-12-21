@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { authenticateSession, requireWorkspacePermission } from '../middleware/workspaceAccess.js';
+import { WORKSPACE_IMAGE_MAX_BYTES, workspaceImageKey, workspaceImageUrls } from '../workspaceImages.js';
 
 export const settingsRouter = Router();
 settingsRouter.use(authenticateSession);
@@ -99,11 +100,12 @@ export async function hasPermission(workspaceId, roleId, permissionKey) {
 }
 
 async function loadSettingsPayload(workspaceId, roleId) {
-  const [[workspace]] = await pool.execute('SELECT name FROM workspaces WHERE id=? LIMIT 1', [workspaceId]);
+  const [[workspace]] = await pool.execute('SELECT name,description FROM workspaces WHERE id=? LIMIT 1', [workspaceId]);
   const settings = await getWorkspaceSettings(workspaceId);
   return {
     settings: { organizationName: workspace?.name || '', ...settings },
     options: { platforms: PLATFORM_OPTIONS, aiModels: AI_MODEL_OPTIONS, geminiModels: GEMINI_MODEL_OPTIONS, aiProviders: AI_PROVIDER_OPTIONS },
+    workspace: { description: workspace?.description || '', imageUrl: (await workspaceImageUrls([workspaceId])).get(workspaceId) || '' },
     canManage: await hasPermission(workspaceId, roleId, 'settings.manage'),
   };
 }
@@ -126,12 +128,16 @@ settingsRouter.patch('/:workspaceId/settings', requireWorkspacePermission('setti
     }
     const organizationName = Object.hasOwn(body, 'organizationName') ? cleanText(body.organizationName, 'Organization name', 160) : null;
     if (organizationName !== null && organizationName.length < 2) throw validationError('Organization name must be at least 2 characters.');
-    if (!Object.keys(updates).length && organizationName === null) return response.status(400).json({ error: 'EMPTY_UPDATE', message: 'Nothing to save.' });
+    const description = Object.hasOwn(body, 'description') ? cleanText(body.description, 'Description', 2000, { allowEmpty: true }) : null;
+    if (!Object.keys(updates).length && organizationName === null && description === null) return response.status(400).json({ error: 'EMPTY_UPDATE', message: 'Nothing to save.' });
 
     connection = await pool.getConnection();
     await connection.beginTransaction();
     if (organizationName !== null) {
       await connection.execute('UPDATE workspaces SET name=? WHERE id=?', [organizationName, workspaceId]);
+    }
+    if (description !== null) {
+      await connection.execute('UPDATE workspaces SET description=? WHERE id=?', [description, workspaceId]);
     }
     for (const [key, value] of Object.entries(updates)) {
       await connection.execute(
@@ -150,6 +156,31 @@ settingsRouter.patch('/:workspaceId/settings', requireWorkspacePermission('setti
     if (error.code === 'VALIDATION_ERROR') return response.status(400).json({ error: error.code, message: error.message });
     next(error);
   } finally { connection?.release(); }
+});
+
+// The browser crops the photo to a square and sends it as a data URL.
+settingsRouter.put('/:workspaceId/image', requireWorkspacePermission('settings.manage'), async (request, response, next) => {
+  const { workspaceId } = request.params;
+  const match = /^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(String(request.body?.dataUrl || ''));
+  if (!match) return response.status(400).json({ error: 'VALIDATION_ERROR', message: 'Use a JPG or PNG image.' });
+  const image = Buffer.from(match[2], 'base64');
+  if (!image.length || image.length > WORKSPACE_IMAGE_MAX_BYTES) return response.status(400).json({ error: 'VALIDATION_ERROR', message: 'This photo is too large.' });
+  try {
+    await pool.execute(
+      `INSERT INTO app_settings (setting_key, value_blob, value_mime, updated_by_user_id) VALUES (?,?,?,?)
+       ON DUPLICATE KEY UPDATE value_blob=VALUES(value_blob), value_mime=VALUES(value_mime), updated_by_user_id=VALUES(updated_by_user_id), updated_at=CURRENT_TIMESTAMP(3)`,
+      [workspaceImageKey(workspaceId), image, match[1], request.user.id]
+    );
+    response.json(await loadSettingsPayload(workspaceId, request.workspaceMembership.role_id));
+  } catch (error) { next(error); }
+});
+
+settingsRouter.delete('/:workspaceId/image', requireWorkspacePermission('settings.manage'), async (request, response, next) => {
+  const { workspaceId } = request.params;
+  try {
+    await pool.execute('DELETE FROM app_settings WHERE setting_key=?', [workspaceImageKey(workspaceId)]);
+    response.json(await loadSettingsPayload(workspaceId, request.workspaceMembership.role_id));
+  } catch (error) { next(error); }
 });
 
 // Restores every stored setting to its default. The workspace name is kept.
