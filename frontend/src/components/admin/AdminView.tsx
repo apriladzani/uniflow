@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Clapperboard, Image as ImageIcon, LoaderCircle, Palette, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, Upload, Users, X } from 'lucide-react';
+import { Building2, Clapperboard, Image as ImageIcon, LoaderCircle, Palette, Pencil, Plus, RefreshCw, Search, Trash2, Upload, Users, X } from 'lucide-react';
 import { ApiError, api, apiUrl } from '../../api/client';
 import { useCMS } from '../../context/CMSContext';
 import { setBranding } from '../../branding';
+import { Avatar } from '../ui/Page';
 
 type AdminTab = 'users' | 'workspaces' | 'branding';
 type BrandingAsset = 'logo' | 'favicon';
@@ -140,7 +141,7 @@ type Dialog =
   | { kind: 'delete-user'; user: AdminUser }
   | { kind: 'delete-workspace'; workspace: AdminWorkspace };
 
-const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#F5C518] disabled:bg-slate-50 disabled:text-slate-500';
+const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-500';
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : 'Terjadi kesalahan. Coba lagi.');
 
@@ -174,7 +175,7 @@ const Field: React.FC<{ label: string; hint?: string; error?: string; children: 
 const FormActions: React.FC<{ busy: boolean; submitLabel: string; onCancel: () => void; danger?: boolean; disabled?: boolean }> = ({ busy, submitLabel, onCancel, danger, disabled }) => (
   <div className="mt-6 flex justify-end gap-2">
     <button type="button" onClick={onCancel} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
-    <button type="submit" disabled={busy || disabled} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50 ${danger ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-[#F5C518] text-slate-900 hover:brightness-95'}`}>
+    <button type="submit" disabled={busy || disabled} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50 ${danger ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-action text-on-action hover:bg-action-hover'}`}>
       {busy && <LoaderCircle size={15} className="animate-spin" />} {submitLabel}
     </button>
   </div>
@@ -240,7 +241,7 @@ const UserForm: React.FC<{ user: AdminUser | null; isSelf: boolean; onDone: (mes
         </Field>
       )}
       <label className="flex items-start gap-2.5 text-sm">
-        <input type="checkbox" checked={form.isPlatformAdmin} onChange={set('isPlatformAdmin')} disabled={isSelf} className="mt-0.5 h-4 w-4 accent-[#F5C518]" />
+        <input type="checkbox" checked={form.isPlatformAdmin} onChange={set('isPlatformAdmin')} disabled={isSelf} className="mt-0.5 h-4 w-4 accent-primary" />
         <span><span className="font-semibold text-slate-800">Admin platform</span><span className="block text-xs text-slate-500">Bisa membuka halaman Admin dan mengelola semua user, workspace, serta branding.</span></span>
       </label>
       {error && !error.field && <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error.message}</div>}
@@ -439,8 +440,7 @@ export const AdminView: React.FC = () => {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500"><ShieldCheck size={14} /> Platform admin</div>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Admin</h1>
+          <h2 className="text-xl font-bold leading-7 text-ink">User dan workspace</h2>
           <p className="mt-1 text-sm text-slate-500">Semua user dan workspace di UniFlow, serta logo dan favicon situs.</p>
         </div>
         <button onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
@@ -449,26 +449,16 @@ export const AdminView: React.FC = () => {
       </div>
 
       {overview && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[
-            ['Total user', overview.users],
-            ['User aktif', overview.activeUsers],
-            ['Workspace', overview.workspaces],
-            ['Konten', overview.contents],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="text-xs font-medium text-slate-500">{label}</div>
-              <div className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{value}</div>
-            </div>
-          ))}
-        </div>
+        <p className="text-sm text-muted">
+          <span className="font-semibold tabular-nums text-ink">{overview.users}</span> user ({overview.activeUsers} aktif), <span className="font-semibold tabular-nums text-ink">{overview.workspaces}</span> workspace, <span className="font-semibold tabular-nums text-ink">{overview.contents}</span> konten
+        </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
         <div className="flex gap-1">
           {tabs.map(({ id, label, icon: Icon, count }) => (
-            <button key={id} onClick={() => setTab(id)} className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold ${tab === id ? 'border-[#F5C518] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-              <Icon size={15} /> {label}
+            <button key={id} onClick={() => setTab(id)} className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold ${tab === id ? 'border-primary text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+              <Icon size={15} className="max-sm:hidden" /> {label}
               {count !== undefined && <span className="rounded-full bg-slate-100 px-1.5 text-xs tabular-nums text-slate-600">{count}</span>}
             </button>
           ))}
@@ -477,9 +467,9 @@ export const AdminView: React.FC = () => {
           <div className="mb-2 flex w-full items-center gap-2 sm:w-auto">
             <label className="relative flex-1 sm:w-64 sm:flex-none">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tab === 'users' ? 'Cari nama, email, username' : 'Cari workspace atau owner'} className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-[#F5C518]" />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tab === 'users' ? 'Cari nama, email, username' : 'Cari workspace atau owner'} className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-primary" />
             </label>
-            <button onClick={() => setDialog(tab === 'users' ? { kind: 'user', user: null } : { kind: 'workspace', workspace: null })} disabled={loading} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#F5C518] px-3 py-2 text-sm font-semibold text-slate-900 hover:brightness-95 disabled:opacity-60">
+            <button onClick={() => setDialog(tab === 'users' ? { kind: 'user', user: null } : { kind: 'workspace', workspace: null })} disabled={loading} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-action px-3 py-2 text-sm font-semibold text-on-action hover:bg-action-hover disabled:opacity-60">
               <Plus size={15} /> {tab === 'users' ? 'Tambah user' : 'Tambah workspace'}
             </button>
           </div>
@@ -490,9 +480,9 @@ export const AdminView: React.FC = () => {
       {loading && !error && <div className="flex items-center gap-2 py-10 text-sm text-slate-500"><LoaderCircle size={16} className="animate-spin" /> Memuat data…</div>}
 
       {!loading && !error && tab === 'users' && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="relative overflow-x-auto rounded-xl bg-surface shadow-card">
           <table className="w-full min-w-[840px] text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="bg-slate-50 text-[13px] text-slate-500">
               <tr><th className="px-4 py-3">User</th><th className="px-4 py-3">Login via</th><th className="px-4 py-3">Workspace</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Login terakhir</th><th className="px-4 py-3">Terdaftar</th><th className="px-4 py-3 text-right">Aksi</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -500,18 +490,16 @@ export const AdminView: React.FC = () => {
                 <tr key={user.id} className="hover:bg-slate-50/60">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      {user.avatarUrl
-                        ? <img src={user.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" referrerPolicy="no-referrer" />
-                        : <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-600">{(user.name || user.email).slice(0, 1).toUpperCase()}</div>}
+                      <Avatar name={user.name || user.email} src={user.avatarUrl} />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 font-semibold text-slate-900">{user.name}{user.isPlatformAdmin && <span className="rounded bg-[#F5C518]/25 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-800">Admin</span>}</div>
+                        <div className="flex items-center gap-1.5 font-semibold text-slate-900">{user.name}{user.isPlatformAdmin && <span className="text-[13px] font-normal text-muted">Admin</span>}</div>
                         <div className="truncate text-xs text-slate-500">{user.email}{user.username ? ` · @${user.username}` : ''}</div>
                       </div>
                     </div>
                   </td>
                   <td className="px-4 py-3 text-slate-600">{user.signInMethods.map((method) => method === 'google' ? 'Google' : 'Password').join(', ') || '—'}</td>
                   <td className="px-4 py-3 tabular-nums text-slate-600">{user.workspaceCount}</td>
-                  <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${user.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{user.status}</span></td>
+                  <td className="px-4 py-3"><span className={user.status === 'active' ? 'text-slate-600' : 'font-semibold text-rose-700'}>{user.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
                   <td className="px-4 py-3 text-slate-600">{formatDate(user.lastLoginAt)}</td>
                   <td className="px-4 py-3 text-slate-600">{formatDate(user.createdAt)}</td>
                   <td className="px-4 py-3">
@@ -529,9 +517,9 @@ export const AdminView: React.FC = () => {
       )}
 
       {!loading && !error && tab === 'workspaces' && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="relative overflow-x-auto rounded-xl bg-surface shadow-card">
           <table className="w-full min-w-[800px] text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="bg-slate-50 text-[13px] text-slate-500">
               <tr><th className="px-4 py-3">Workspace</th><th className="px-4 py-3">Owner</th><th className="px-4 py-3">Member</th><th className="px-4 py-3">Konten</th><th className="px-4 py-3">Dibuat</th><th className="px-4 py-3 text-right">Aksi</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -566,7 +554,7 @@ export const AdminView: React.FC = () => {
             const info = branding[asset];
             const busy = saving === asset;
             return (
-              <div key={asset} className="rounded-xl border border-slate-200 bg-white p-6">
+              <div key={asset} className="rounded-xl bg-surface shadow-card p-6">
                 <h2 className="text-base font-bold text-slate-900">{rules.title}</h2>
                 <p className="mt-1 text-sm text-slate-500">{rules.help}</p>
                 <div className="mt-5 flex items-center gap-5">
@@ -574,7 +562,7 @@ export const AdminView: React.FC = () => {
                     {info
                       ? <img src={assetSrc(info)} alt={`${rules.title} saat ini`} className={asset === 'logo' ? 'h-12 w-auto max-w-full rounded-lg object-contain' : 'h-10 w-10 object-contain'} />
                       : asset === 'logo'
-                        ? <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#F5C518] text-[#111827]"><Clapperboard className="h-6 w-6" strokeWidth={2.2} /></div>
+                        ? <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary text-on-primary"><Clapperboard className="h-6 w-6" strokeWidth={2.2} /></div>
                         : <ImageIcon size={22} className="text-slate-400" />}
                   </div>
                   <div className="text-sm">
@@ -584,7 +572,7 @@ export const AdminView: React.FC = () => {
                 </div>
                 <div className="mt-6 flex flex-wrap gap-2">
                   <input ref={(element) => { fileInputs.current[asset] = element; }} type="file" accept={rules.accept} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAsset(asset, file); }} />
-                  <button onClick={() => fileInputs.current[asset]?.click()} disabled={Boolean(saving)} className="inline-flex items-center gap-2 rounded-lg bg-[#F5C518] px-4 py-2 text-sm font-semibold text-slate-900 hover:brightness-95 disabled:opacity-60">
+                  <button onClick={() => fileInputs.current[asset]?.click()} disabled={Boolean(saving)} className="inline-flex items-center gap-2 rounded-lg bg-action px-4 py-2 text-sm font-semibold text-on-action hover:bg-action-hover disabled:opacity-60">
                     {busy ? <LoaderCircle size={15} className="animate-spin" /> : <Upload size={15} />} {info ? `Ganti ${rules.title.toLowerCase()}` : `Upload ${rules.title.toLowerCase()}`}
                   </button>
                   {info && (

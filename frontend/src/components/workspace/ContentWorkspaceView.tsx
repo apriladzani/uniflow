@@ -1,32 +1,33 @@
 import React, { useState } from 'react';
-import {
-  FileText,
-  Clapperboard,
-  Film,
-  CheckSquare,
-  MessageSquare,
-  Share2,
-  History,
-  Info,
-  Calendar,
-  ExternalLink,
-  Plus,
-  Trash2,
-  CheckCircle,
-  AlertCircle,
-  Copy,
-  Clock,
-  Sparkles,
-} from 'lucide-react';
+import { Share2, Trash2, CheckCircle, Copy } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
-import { Scene, ProductionStage } from '../../types/cms';
+import { MediaAsset, Scene } from '../../types/cms';
 import { StoryboardEditorView } from '../storyboard/StoryboardEditorView';
-import { localDateKey } from '../../utils/date';
+import { localDateKey, shortDateTime } from '../../utils/date';
+import { Panel, Segmented, linkButton, primaryButton, secondaryButton } from '../ui/Page';
 
 interface ContentWorkspaceViewProps {
   onOpenPublishModal: () => void;
   onOpenEditModal: () => void;
 }
+
+const fieldClass = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink';
+
+const FileRows: React.FC<{ files: MediaAsset[]; empty: string; action: string; onAction: (id: string) => void }> = ({ files, empty, action, onAction }) => files.length === 0 ? (
+  <p className="px-5 pb-5 pt-1 text-sm text-muted">{empty}</p>
+) : (
+  <ul className="max-h-[60dvh] divide-y divide-line overflow-y-auto">
+    {files.map((file) => (
+      <li key={file.id} className="flex items-center justify-between gap-4 px-5 py-3">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-ink">{file.name}</p>
+          <p className="truncate text-[13px] text-muted">{[file.type, file.folder, `${file.fileSizeMb} MB`, file.duration || file.resolution].filter(Boolean).join(', ')}</p>
+        </div>
+        <button type="button" onClick={() => onAction(file.id)} aria-label={`${action} ${file.name}`} className={linkButton}>{action}</button>
+      </li>
+    ))}
+  </ul>
+);
 
 export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
   onOpenPublishModal,
@@ -85,7 +86,7 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
   if (!activeContent) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
-        <p className="text-sm text-slate-500">No content selected.</p>
+        <p className="text-sm text-slate-500">No content yet. Create your first item from the top bar.</p>
       </div>
     );
   }
@@ -99,9 +100,9 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
   );
 
   const tabs = [
-    { id: 'storyboard', label: 'Storyboard', icon: Clapperboard, count: activeContent.scenes.length },
-    { id: 'footage', label: 'Footage', icon: Film, count: activeContent.attachedAssetIds.length },
-    { id: 'review', label: 'Review', icon: MessageSquare, count: activeContent.reviewComments.length },
+    { id: 'storyboard', label: 'Storyboard', count: activeContent.scenes.length },
+    { id: 'footage', label: 'Footage', count: activeContent.attachedAssetIds.length },
+    { id: 'review', label: 'Review', count: activeContent.reviewComments.length },
   ];
 
   const handleAddScriptBlock = async (e: React.FormEvent) => {
@@ -171,125 +172,44 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Content Header Banner */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5 flex-1 min-w-0">
-            {/* Badges */}
-            <div className="flex items-center gap-2 flex-wrap text-xs">
-              <span className="font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                {activeContent.platform}
-              </span>
-              <span className="text-slate-400">·</span>
-              <span className="text-slate-600 font-medium">{activeContent.format}</span>
-              <span className="text-slate-400">·</span>
-              <span className="text-slate-600">{activeContent.pillar}</span>
-              <span className="text-slate-400">·</span>
-              <span
-                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
-                  activeContent.status === 'Published'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : activeContent.status === 'Review'
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-blue-100 text-blue-800'
-                }`}
-              >
-                {activeContent.status}
-              </span>
-            </div>
-
-            {/* Title & Selector */}
-            <div className="flex items-center gap-3">
-              <h2 className="text-lg font-bold text-slate-900 truncate">
-                {activeContent.title}
-              </h2>
-              {/* Dropdown switch content */}
-              <select
-                value={activeContent.id}
-                onChange={(e) => setSelectedContentId(e.target.value)}
-                className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 max-w-xs truncate"
-              >
-                {contents.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title} ({c.status})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <p className="text-xs text-slate-500 line-clamp-1">
-              {activeContent.description || 'No premise or description provided.'}
+      <div>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 flex-1 basis-80">
+            <h2 className="text-xl font-bold leading-7 text-ink">{activeContent.title}</h2>
+            <p className="mt-0.5 text-[13px] leading-5 text-muted">
+              {[activeContent.platform, activeContent.format, activeContent.pillar].filter(Boolean).join(', ')}. Stage: <span className="font-medium text-ink">{activeContent.status}</span>
             </p>
+            {activeContent.description && <p className="mt-2 line-clamp-2 max-w-[65ch] text-sm leading-6 text-ink">{activeContent.description}</p>}
           </div>
 
-          {/* Quick Actions */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              onClick={() => void handleDeleteContent()}
-              disabled={deletingContent}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 rounded-lg transition-colors"
-              title="Delete this content"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>{deletingContent ? 'Deleting…' : 'Delete Content'}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => void handleDeleteContent()} disabled={deletingContent} className={`${linkButton} mr-2 text-rose-700!`}>
+              {deletingContent ? 'Deleting…' : 'Delete content'}
             </button>
-            <button
-              onClick={onOpenEditModal}
-              className="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
-            >
-              Edit Metadata
-            </button>
+            <button type="button" onClick={onOpenEditModal} className={secondaryButton}>Edit details</button>
             {activeContent.status !== 'Published' ? (
-              <button
-                onClick={onOpenPublishModal}
-                className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#111827] bg-[#F5C518] hover:bg-[#E5B510] active:scale-98 rounded-lg shadow-xs transition-all"
-              >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>Verify & Publish</span>
-              </button>
+              <button type="button" onClick={onOpenPublishModal} className={primaryButton}>Publish content</button>
             ) : (
-              <a
-                href={activeContent.publishedUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 rounded-lg transition-colors"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>View on {activeContent.platform}</span>
-              </a>
+              <a href={activeContent.publishedUrl} target="_blank" rel="noreferrer" className={secondaryButton}>Open on {activeContent.platform}</a>
             )}
           </div>
         </div>
 
-        {/* Production workflow: Storyboard → Footage → Review */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-4 mt-4 border-t border-slate-100 text-xs no-scrollbar">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'bg-[#111827] text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[#F5C518]' : 'text-slate-400'}`} />
-                <span>{tab.label}</span>
-                {tab.count !== undefined && (
-                  <span
-                    className={`ml-1 text-[10px] font-mono px-1.5 py-0.2 rounded-md ${
-                      isActive ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <Segmented
+            label="Production step"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={tabs.map((tab) => ({ value: tab.id, label: `${tab.label} (${tab.count})` }))}
+          />
+          <select
+            aria-label="Switch to other content"
+            value={activeContent.id}
+            onChange={(e) => setSelectedContentId(e.target.value)}
+            className="max-w-full truncate rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink sm:max-w-xs"
+          >
+            {contents.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.status})</option>)}
+          </select>
         </div>
       </div>
 
@@ -407,7 +327,7 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
               ) : (
                 <button
                   onClick={onOpenPublishModal}
-                  className="w-full py-2.5 bg-[#F5C518] hover:bg-[#E5B510] font-bold text-[#111827] rounded-xl text-xs shadow-xs transition-colors"
+                  className="w-full py-2.5 bg-action hover:bg-action-hover font-bold text-on-action rounded-xl text-xs shadow-xs transition-colors"
                 >
                   Open Publishing Portal
                 </button>
@@ -520,7 +440,7 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="px-4 py-2 bg-[#F5C518] hover:bg-[#E5B510] text-[#111827] text-xs font-bold rounded-lg shadow-xs"
+                className="px-4 py-2 bg-action hover:bg-action-hover text-on-action text-xs font-bold rounded-lg shadow-xs"
               >
                 + Add Script Segment
               </button>
@@ -533,72 +453,23 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
 
       {/* TAB 4: FOOTAGE & ASSETS */}
       {activeTab === 'footage' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Linked B-Roll & Footage Assets</h3>
-              <p className="text-xs text-slate-500">
-                Media repository synchronized with Kroombox CDN for this content item
-              </p>
-            </div>
-            <button
-              onClick={() => showToast('info', 'DAM Sync', 'Kroombox CDN index updated.')}
-              className="text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg"
-            >
-              Sync Kroombox CDN
-            </button>
-          </div>
-
-          {/* Attached Assets List */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            {mediaAssets
-              .filter((a) => activeContent.attachedAssetIds.includes(a.id))
-              .map((asset) => (
-                <div
-                  key={asset.id}
-                  className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-lg bg-slate-200 flex items-center justify-center font-bold text-slate-700 text-xs shrink-0">
-                      {asset.type.toUpperCase()}
-                    </div>
-                    <div className="truncate">
-                      <span className="font-semibold text-slate-900 block truncate">{asset.name}</span>
-                      <span className="text-[11px] text-slate-400 block font-mono">
-                        {asset.folder} · {asset.fileSizeMb} MB · {asset.duration || asset.resolution}
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => detachAssetFromContent(activeContent.id, asset.id)}
-                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
-                    title="Detach footage"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-          </div>
-
-          {/* Attach from existing Media Library */}
-          <div className="pt-3 border-t border-slate-100">
-            <h4 className="text-xs font-bold text-slate-800 mb-2">Attach Footage from DAM Library</h4>
-            <div className="flex flex-wrap gap-2">
-              {mediaAssets
-                .filter((a) => !activeContent.attachedAssetIds.includes(a.id))
-                .map((asset) => (
-                  <button
-                    key={asset.id}
-                    onClick={() => attachAssetToContent(activeContent.id, asset.id)}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-medium transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-slate-600" />
-                    <span>{asset.name}</span>
-                  </button>
-                ))}
-            </div>
-          </div>
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <Panel title="Attached footage">
+            <FileRows
+              files={mediaAssets.filter((a) => activeContent.attachedAssetIds.includes(a.id))}
+              empty="No footage attached yet."
+              action="Remove"
+              onAction={(id) => detachAssetFromContent(activeContent.id, id)}
+            />
+          </Panel>
+          <Panel title="Media Library">
+            <FileRows
+              files={mediaAssets.filter((a) => !activeContent.attachedAssetIds.includes(a.id))}
+              empty="No other files in the Media Library."
+              action="Attach"
+              onAction={(id) => attachAssetToContent(activeContent.id, id)}
+            />
+          </Panel>
         </div>
       )}
 
@@ -629,7 +500,7 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
                       type="checkbox"
                       checked={task.completed}
                       onChange={() => toggleTask(activeContent.id, task.id)}
-                      className="w-4 h-4 text-[#F5C518] rounded-sm"
+                      className="w-4 h-4 text-primary rounded-sm"
                     />
                     <span
                       className={`font-medium ${
@@ -690,7 +561,7 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
             />
             <button
               type="submit"
-              className="px-3.5 py-1.5 bg-[#F5C518] hover:bg-[#E5B510] text-[#111827] font-bold rounded-lg"
+              className="px-3.5 py-1.5 bg-action hover:bg-action-hover text-on-action font-bold rounded-lg"
             >
               + Assign Task
             </button>
@@ -700,113 +571,55 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
 
       {/* TAB 6: REVIEW */}
       {activeTab === 'review' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Internal Editorial Reviews & Feedback</h3>
-              <p className="text-xs text-slate-500">
-                Directorial approval and sign-offs before scheduling publication
-              </p>
-            </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
-              Status: {activeContent.status}
-            </span>
-          </div>
-
-          {/* Feedback Comments History */}
-          <div className="space-y-3 text-xs">
-            {activeContent.reviewComments.map((comment) => (
-              <div
-                key={comment.id}
-                className={`p-3.5 rounded-xl border ${
-                  comment.status === 'Approved'
-                    ? 'bg-emerald-50/50 border-emerald-200'
-                    : comment.status === 'Needs Revision'
-                    ? 'bg-amber-50/50 border-amber-200'
-                    : 'bg-slate-50 border-slate-200'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900">{comment.authorName}</span>
-                    <span
-                      className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
-                        comment.status === 'Approved'
-                          ? 'bg-emerald-200 text-emerald-900'
-                          : comment.status === 'Needs Revision'
-                          ? 'bg-amber-200 text-amber-900'
-                          : 'bg-slate-200 text-slate-800'
-                      }`}
-                    >
-                      {comment.status}
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-mono text-slate-400">{comment.createdAt}</span>
-                </div>
-                <p className="text-slate-700 leading-relaxed">{comment.text}</p>
-              </div>
-            ))}
-
-            {activeContent.reviewComments.length === 0 && (
-              <div className="py-8 text-center text-slate-400 text-xs">
-                No review comments logged for this content yet.
-              </div>
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_22rem]">
+          <Panel title="Feedback">
+            {activeContent.reviewComments.length === 0 ? (
+              <p className="px-5 pb-5 pt-1 text-sm text-muted">No feedback yet.</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {activeContent.reviewComments.map((comment) => (
+                  <li key={comment.id} className="px-5 py-3.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                      <p className="text-sm text-ink">
+                        <span className="font-semibold">{comment.authorName}</span>
+                        {comment.status !== 'Comment' && (
+                          <span className={comment.status === 'Approved' ? 'text-emerald-700' : 'text-amber-700'}>
+                            {comment.status === 'Approved' ? ' approved this' : ' asked for changes'}
+                          </span>
+                        )}
+                      </p>
+                      <span className="text-[13px] text-muted">{shortDateTime(comment.createdAt)}</span>
+                    </div>
+                    <p className="mt-1 max-w-[65ch] whitespace-pre-line text-sm leading-6 text-ink">{comment.text}</p>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+          </Panel>
 
-          {/* Add Review Box */}
-          <form onSubmit={handleAddReview} className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-            <h4 className="text-xs font-bold text-slate-800">Submit Review Verdict or Feedback</h4>
-            <div className="flex flex-wrap gap-3 text-xs">
-              <div className="flex-1 min-w-[200px]">
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Reviewer Name</label>
-                <select
-                  value={reviewerId}
-                  onChange={(e) => setReviewerId(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900"
-                >
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} ({m.role})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
+          <Panel title="Add feedback">
+            <form onSubmit={handleAddReview} className="space-y-4 px-5 pb-5 pt-1">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Verdict Status</label>
-                <select
-                  value={reviewStatus}
-                  onChange={(e) => setReviewStatus(e.target.value as any)}
-                  className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 font-semibold"
-                >
-                  <option value="Comment">General Comment</option>
-                  <option value="Needs Revision">Needs Revision (Set to Revision)</option>
-                  <option value="Approved">Approved (Set to Approved)</option>
+                <label htmlFor="review-text" className="mb-1 block text-[13px] font-medium text-ink">Feedback</label>
+                <textarea id="review-text" required rows={4} value={reviewText} onChange={(e) => setReviewText(e.target.value)} placeholder="What works, and what should change?" className={fieldClass} />
+              </div>
+              <div>
+                <label htmlFor="reviewer" className="mb-1 block text-[13px] font-medium text-ink">Reviewer</label>
+                <select id="reviewer" value={reviewerId} onChange={(e) => setReviewerId(e.target.value)} className={fieldClass}>
+                  {members.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
                 </select>
               </div>
-            </div>
-
-            <div>
-              <textarea
-                required
-                rows={2}
-                value={reviewText}
-                onChange={(e) => setReviewText(e.target.value)}
-                placeholder="Write specific feedback regarding pacing, audio balance, or caption accuracy..."
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900"
-              />
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                className="px-4 py-2 bg-[#F5C518] hover:bg-[#E5B510] text-[#111827] text-xs font-bold rounded-lg shadow-xs"
-              >
-                Post Review Verdict
-              </button>
-            </div>
-          </form>
+              <div>
+                <label htmlFor="review-result" className="mb-1 block text-[13px] font-medium text-ink">Result</label>
+                <select id="review-result" value={reviewStatus} onChange={(e) => setReviewStatus(e.target.value as 'Comment' | 'Needs Revision' | 'Approved')} className={fieldClass}>
+                  <option value="Comment">Comment only</option>
+                  <option value="Needs Revision">Ask for changes (moves to Revision)</option>
+                  <option value="Approved">Approve (moves to Approved)</option>
+                </select>
+              </div>
+              <button type="submit" className={primaryButton}>Post feedback</button>
+            </form>
+          </Panel>
         </div>
       )}
 
@@ -863,7 +676,7 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
               <div className="flex justify-end">
                 <button
                   onClick={onOpenPublishModal}
-                  className="px-5 py-2.5 bg-[#F5C518] hover:bg-[#E5B510] text-[#111827] text-xs font-bold rounded-xl shadow-xs flex items-center gap-2"
+                  className="px-5 py-2.5 bg-action hover:bg-action-hover text-on-action text-xs font-bold rounded-xl shadow-xs flex items-center gap-2"
                 >
                   <Share2 className="w-4 h-4" />
                   <span>Verify & Publish Content Now</span>
@@ -981,7 +794,7 @@ export const ContentWorkspaceView: React.FC<ContentWorkspaceViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-[#F5C518] hover:bg-[#E5B510] text-[#111827] font-bold rounded-lg"
+                  className="px-4 py-1.5 bg-action hover:bg-action-hover text-on-action font-bold rounded-lg"
                 >
                   Save Scene
                 </button>

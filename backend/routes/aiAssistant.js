@@ -1,108 +1,91 @@
 import { Router } from 'express';
-import Anthropic from '@anthropic-ai/sdk';
 import { authenticateSession, requireWorkspacePermission } from '../middleware/workspaceAccess.js';
-import { getWorkspaceSettings } from './settings.js';
+import { runAgent } from '../ai/agent.js';
+import { generators, systemPrompt } from '../ai/content.js';
+import { AiError, aiErrors } from '../ai/errors.js';
+import { resolveProvider } from '../ai/index.js';
+import { sendAiError } from './aiProviders.js';
+import { hasPermission } from './settings.js';
 
 export const aiAssistantRouter = Router();
 aiAssistantRouter.use(authenticateSession);
 
-const systemPrompt = `You are the creative content assistant for Uni Inside Media, a student media team.
-You help researchers and scriptwriters plan social content for a university audience.
-Write in the same language as the user's topic (Indonesian or English). Keep it production-ready:
-concrete visuals, voice-over lines, and on-screen text a team can shoot right away.`;
-
-const cameraAngles = ['Wide Shot', 'Medium Shot', 'Close-Up', 'POV', 'Over the Shoulder', 'Drone / High Angle'];
-const transitions = ['Cut', 'Dissolve', 'Wipe', 'Zoom In', 'Fade to Black'];
-
-// Mirrors the Scene fields the Storyboard editor stores, so output can be exported as-is.
-const storyboardSchema = {
-  type: 'object',
-  properties: {
-    scenes: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          title: { type: 'string' },
-          durationSeconds: { type: 'integer' },
-          cameraAngle: { type: 'string', enum: cameraAngles },
-          transition: { type: 'string', enum: transitions },
-          visualDirection: { type: 'string' },
-          voiceOver: { type: 'string' },
-          onScreenText: { type: 'string' },
-        },
-        required: ['title', 'durationSeconds', 'cameraAngle', 'transition', 'visualDirection', 'voiceOver', 'onScreenText'],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: ['scenes'],
-  additionalProperties: false,
-};
-
-const toolInstructions = {
-  storyboard: 'Break the video into 4-8 scenes whose durations add up to roughly the target duration. Give each scene a short title, camera angle, transition, visual direction, voice-over line, and on-screen text.',
-  caption: 'Write an engagement-focused caption for the platform with a clear call to action, followed by 8-12 relevant hashtags. Output plain text only, no Markdown.',
-};
-
 const clip = (value, max) => String(value ?? '').trim().slice(0, max);
 
-aiAssistantRouter.post('/:workspaceId/ai-assistant/generate', requireWorkspacePermission('content.read'), async (request, response, next) => {
-  // The key comes from the user's browser per request and is never stored on the server.
-  const apiKey = clip(request.get('x-anthropic-api-key'), 500);
-  if (!apiKey) return response.status(400).json({ error: 'AI_KEY_REQUIRED', message: 'Enter your Claude API key first.' });
+// People who entered a Claude key in their own browser keep using it until the workspace saves one.
+// It arrives per request and is never stored.
+const providerFor = (request) => resolveProvider(request.params.workspaceId, {
+  requested: request.body?.provider,
+  browserClaudeKey: clip(request.get('x-anthropic-api-key'), 500),
+});
 
-  const tool = request.body?.tool;
-  if (!toolInstructions[tool]) return response.status(400).json({ error: 'INVALID_TOOL', message: 'Unknown AI Assistant tool.' });
-  const topic = clip(request.body.topic, 2000);
+aiAssistantRouter.post('/:workspaceId/ai-assistant/generate', requireWorkspacePermission('content.read'), async (request, response, next) => {
+  const body = request.body || {};
+  const generator = Object.hasOwn(generators, body.tool || '') ? generators[body.tool] : null;
+  if (!generator) return response.status(400).json({ error: 'INVALID_TOOL', message: 'Unknown AI Assistant tool.' });
+  const topic = clip(body.topic, 2000);
   if (!topic) return response.status(400).json({ error: 'TOPIC_REQUIRED', message: 'Enter a topic first.' });
 
-  const brief = [
-    `Task: ${toolInstructions[tool]}`,
+  const details = {
+    Platform: clip(body.platform, 60),
+    'Content pillar': clip(body.pillar, 120),
+    Tone: clip(body.tone, 60),
+    'Target duration': generator.usesDuration ? clip(body.duration, 60) : '',
+  };
+  const prompt = [
+    `Task: ${generator.instruction}`,
     `Topic: ${topic}`,
-    ['Platform', request.body.platform, 60],
-    ['Content pillar', request.body.pillar, 120],
-    ['Tone', request.body.tone, 60],
-    ['Target duration', tool === 'storyboard' ? request.body.duration : '', 60],
-  ].map((line) => (Array.isArray(line) ? (clip(line[1], line[2]) ? `${line[0]}: ${clip(line[1], line[2])}` : '') : line))
-    .filter(Boolean).join('\n');
+    ...Object.entries(details).filter(([, value]) => value).map(([name, value]) => `${name}: ${value}`),
+  ].join('\n');
 
   try {
-    const { aiModel } = await getWorkspaceSettings(request.params.workspaceId);
-    const client = new Anthropic({ apiKey });
-    const message = await client.messages.create({
-      model: aiModel,
-      max_tokens: 16000,
-      output_config: {
-        effort: 'low',
-        ...(tool === 'storyboard' ? { format: { type: 'json_schema', schema: storyboardSchema } } : {}),
-      },
-      system: systemPrompt,
-      messages: [{ role: 'user', content: brief }],
+    const { id, provider, connection } = await providerFor(request);
+    const text = await provider.generate({ ...connection, system: systemPrompt, prompt, schema: generator.schema });
+    if (!generator.schema) return response.json({ text, provider: id });
+    let items;
+    try { items = JSON.parse(text)[generator.key]; } catch { /* handled below */ }
+    if (!Array.isArray(items)) throw aiErrors.badOutput();
+    response.json({ [generator.key]: items, provider: id });
+  } catch (error) { sendAiError(error, response, next); }
+});
+
+// Streams one JSON object per line, because a run takes minutes: tool steps, then `done` or `error`.
+aiAssistantRouter.post('/:workspaceId/ai-assistant/agent', requireWorkspacePermission('content.read'), async (request, response, next) => {
+  const { workspaceId } = request.params;
+  const body = request.body || {};
+  const goal = clip(body.goal, 4000);
+  if (!goal) return response.status(400).json({ error: 'GOAL_REQUIRED', message: 'Describe what the agent should do first.' });
+  // Earlier turns of the same conversation, oldest first; providers need them to start with the user.
+  const history = (Array.isArray(body.history) ? body.history : []).slice(-10)
+    .map((turn) => ({ role: turn?.role === 'assistant' ? 'assistant' : 'user', text: clip(turn?.text, 8000) }))
+    .filter((turn) => turn.text);
+  while (history[0]?.role === 'assistant') history.shift();
+
+  let resolved;
+  const permissions = ['content.read'];
+  try {
+    resolved = await providerFor(request);
+    if (await hasPermission(workspaceId, request.workspaceMembership.role_id, 'content.write')) permissions.push('content.write');
+  } catch (error) { return sendAiError(error, response, next); }
+
+  const aborter = new AbortController();
+  response.on('close', () => aborter.abort());
+  response.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+  const send = (event) => { if (!response.writableEnded && !response.destroyed) response.write(`${JSON.stringify(event)}\n`); };
+  send({ type: 'start', provider: resolved.id, label: resolved.provider.label, model: resolved.connection.model });
+  // Keeps proxies from closing the connection while the model is thinking.
+  const heartbeat = setInterval(() => send({ type: 'ping' }), 15_000);
+  try {
+    const result = await runAgent({
+      resolved, permissions, workspaceId, userId: request.user.id, goal, history,
+      allowOverwrite: body.allowOverwrite === true, signal: aborter.signal, onEvent: send,
     });
-    if (message.stop_reason === 'refusal') {
-      return response.status(422).json({ error: 'AI_REFUSED', message: 'The AI declined this request. Try rephrasing the topic.' });
-    }
-    if (message.stop_reason === 'max_tokens') {
-      return response.status(502).json({ error: 'AI_TRUNCATED', message: 'The AI output was too long. Try a shorter target duration.' });
-    }
-    const text = message.content.filter((block) => block.type === 'text').map((block) => block.text).join('').trim();
-    if (tool === 'caption') return response.json({ text });
-    const { scenes } = JSON.parse(text);
-    response.json({ scenes });
+    send({ type: 'done', ...result });
   } catch (error) {
-    if (error instanceof Anthropic.AuthenticationError) {
-      return response.status(401).json({ error: 'AI_AUTH_FAILED', message: 'The Claude API key was rejected. Check the key and try again.' });
-    }
-    if (error instanceof Anthropic.RateLimitError) {
-      return response.status(429).json({ error: 'AI_RATE_LIMITED', message: 'The AI is busy. Try again in a moment.' });
-    }
-    if (error instanceof Anthropic.BadRequestError && /credit balance/i.test(error.message)) {
-      return response.status(402).json({ error: 'AI_NO_CREDIT', message: 'This Claude API account has no credit left. Top up in Plans & Billing.' });
-    }
-    if (error instanceof Anthropic.APIError) {
-      return response.status(502).json({ error: 'AI_UNAVAILABLE', message: 'The AI service is unavailable right now. Try again shortly.' });
-    }
-    next(error);
+    if (!(error instanceof AiError) && !aborter.signal.aborted) console.error('AI agent failed:', error.code || error.name);
+    send({ type: 'error', message: error instanceof AiError ? error.message : 'The agent stopped unexpectedly. Try again.' });
+  } finally {
+    clearInterval(heartbeat);
+    response.end();
   }
 });

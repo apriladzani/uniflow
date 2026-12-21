@@ -66,7 +66,7 @@ export const AvatarCropModal: React.FC<Props> = ({ image, onCancel, onConfirm })
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" onMouseDown={onCancel}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={onCancel}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -124,7 +124,7 @@ export const AvatarCropModal: React.FC<Props> = ({ image, onCancel, onConfirm })
 
         <div className="mt-6 flex justify-end gap-2">
           <button onClick={onCancel} className="h-11 rounded-xl px-4 text-sm font-medium text-muted hover:text-ink">Batal</button>
-          <button onClick={confirm} className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-ink hover:bg-primary-hover">
+          <button onClick={confirm} className="h-11 rounded-xl bg-action px-5 text-sm font-semibold text-on-action hover:bg-action-hover">
             Gunakan foto
           </button>
         </div>

@@ -1,93 +1,82 @@
 import React, { useState } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Filter,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  Calendar,
-  Lock,
-} from 'lucide-react';
+import { ChevronLeft, CircleAlert, Clock, Clapperboard, Eye, Plus, Send } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { ProductionStage, ContentItem } from '../../types/cms';
-import { localDateKey } from '../../utils/date';
+import { localDateKey, parseLocalDateTime, shortDate, startOfWeek } from '../../utils/date';
+import { Avatar, FilterPill, StatStrip, Tag, pillSelect } from '../ui/Page';
 
 interface ProductionBoardViewProps {
   onOpenPublishModal: (content: ContentItem) => void;
+  onOpenCreateModal: () => void;
 }
 
-export const ProductionBoardView: React.FC<ProductionBoardViewProps> = ({
-  onOpenPublishModal,
-}) => {
+type QuickFilter = 'overdue' | 'week' | 'review' | 'high' | 'unassigned';
+
+const STAGES: ProductionStage[] = ['Planning', 'Scripting', 'Shooting', 'Editing', 'Review', 'Revision', 'Approved', 'Scheduled', 'Published'];
+const DAY = 86_400_000;
+
+export const ProductionBoardView: React.FC<ProductionBoardViewProps> = ({ onOpenPublishModal, onOpenCreateModal }) => {
   const {
-    contents,
-    activeWorkspaceId,
-    members,
-    settings,
-    changeContentStatus,
-    setSelectedContentId,
-    setActiveTab,
-    showToast,
+    contents, activeWorkspaceId, members, settings, userProfile, weeklyCreditHistory, debtSummaries,
+    changeContentStatus, setSelectedContentId, setActiveTab,
   } = useCMS();
 
   const [platformFilter, setPlatformFilter] = useState('all');
   const [memberFilter, setMemberFilter] = useState('all');
+  const [quick, setQuick] = useState<QuickFilter | null>(null);
+  const [query, setQuery] = useState('');
 
-  const STAGES: { id: ProductionStage; label: string; desc: string; color: string }[] = [
-    { id: 'Planning', label: 'Planning', desc: 'Brief & research', color: 'border-slate-300' },
-    { id: 'Scripting', label: 'Scripting', desc: 'Script drafting', color: 'border-indigo-400' },
-    { id: 'Shooting', label: 'Shooting', desc: 'Principal footage take', color: 'border-purple-400' },
-    { id: 'Editing', label: 'Editing', desc: 'Post-production cut', color: 'border-blue-400' },
-    { id: 'Review', label: 'Review', desc: 'Editorial review', color: 'border-amber-400' },
-    { id: 'Revision', label: 'Revision', desc: 'Revision adjustments', color: 'border-rose-400' },
-    { id: 'Approved', label: 'Approved', desc: 'Signed off for release', color: 'border-teal-400' },
-    { id: 'Scheduled', label: 'Scheduled', desc: 'Queued for time slot', color: 'border-cyan-400' },
-    { id: 'Published', label: 'Published', desc: 'Live & credited', color: 'border-emerald-500' },
-  ];
+  const today = localDateKey();
+  const weekStart = startOfWeek();
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 6);
+  const weekEndKey = localDateKey(weekEnd);
+  const myMemberId = members.find((member) => member.id === userProfile.id)?.id;
 
-  const filteredContents = contents.filter((c) => {
-    if (c.workspaceId !== activeWorkspaceId) return false;
-    if (platformFilter !== 'all' && c.platform !== platformFilter) return false;
-    if (memberFilter !== 'all' && c.picId !== memberFilter && !c.contributorIds.includes(memberFilter)) return false;
+  const isOpen = (content: ContentItem) => content.status !== 'Published';
+  const isOverdue = (content: ContentItem) => isOpen(content) && content.targetPublishDate < today;
+  const matchesQuick: Record<QuickFilter, (content: ContentItem) => boolean> = {
+    overdue: isOverdue,
+    week: (content) => isOpen(content) && content.targetPublishDate >= today && content.targetPublishDate <= weekEndKey,
+    review: (content) => content.status === 'Review' || content.status === 'Revision',
+    high: (content) => isOpen(content) && content.priority === 'High',
+    unassigned: (content) => isOpen(content) && !members.some((member) => member.id === content.picId),
+  };
+
+  const workspaceContents = contents.filter((content) => content.workspaceId === activeWorkspaceId);
+  const boardContents = workspaceContents.filter((content) => {
+    if (platformFilter !== 'all' && content.platform !== platformFilter) return false;
+    if (memberFilter !== 'all' && content.picId !== memberFilter && !content.contributorIds.includes(memberFilter)) return false;
     return true;
   });
+  const term = query.trim().toLowerCase();
+  // The quick filters and the search keep every card in place and fade the ones that do not match.
+  const isMatch = (content: ContentItem) => (!quick || matchesQuick[quick](content)) && (!term || content.title.toLowerCase().includes(term));
+  const matchCount = boardContents.filter(isMatch).length;
 
-  const getPriorityStyle = (priority: string) => {
-    switch (priority) {
-      case 'High':
-        return 'text-rose-700 bg-rose-50 border-rose-200';
-      case 'Medium':
-        return 'text-amber-700 bg-amber-50 border-amber-200';
-      default:
-        return 'text-slate-600 bg-slate-50 border-slate-200';
-    }
-  };
+  const open = workspaceContents.filter(isOpen);
+  const overdueCount = open.filter(isOverdue).length;
+  const reviewCount = open.filter(matchesQuick.review).length;
+  const weekCredits = weeklyCreditHistory.find((week) => week.weekStart === localDateKey(weekStart))?.credits ?? 0;
+  const weeklyTarget = debtSummaries.reduce((sum, summary) => sum + summary.weeklyTarget, 0);
+  const publishedThisWeek = workspaceContents.filter((content) => content.status === 'Published' && content.actualPublishDate && parseLocalDateTime(content.actualPublishDate) >= weekStart).length;
 
-  const getPlatformBadge = (platform: string) => {
-    switch (platform) {
-      case 'Instagram':
-        return 'text-rose-700 bg-rose-50';
-      case 'TikTok':
-        return 'text-slate-900 bg-slate-100';
-      case 'YouTube':
-        return 'text-red-700 bg-red-50';
-      case 'LinkedIn':
-        return 'text-blue-700 bg-blue-50';
-      default:
-        return 'text-sky-700 bg-sky-50';
-    }
-  };
+  const quickFilters: { value: QuickFilter; label: string }[] = [
+    { value: 'overdue', label: 'Overdue' },
+    { value: 'week', label: 'Due this week' },
+    { value: 'review', label: 'In review' },
+    { value: 'high', label: 'High priority' },
+    { value: 'unassigned', label: 'No owner' },
+  ];
 
   const handleMoveStage = async (content: ContentItem, direction: 'next' | 'prev') => {
-    const currentIndex = STAGES.findIndex((s) => s.id === content.status);
+    const currentIndex = STAGES.indexOf(content.status);
     if (currentIndex === -1) return;
 
     const targetIndex = direction === 'next' ? currentIndex + 1 : currentIndex - 1;
     if (targetIndex < 0 || targetIndex >= STAGES.length) return;
 
-    const targetStage = STAGES[targetIndex].id;
+    const targetStage = STAGES[targetIndex];
 
     // Check if moving to Published
     if (targetStage === 'Published') {
@@ -100,178 +89,144 @@ export const ProductionBoardView: React.FC<ProductionBoardViewProps> = ({
     await changeContentStatus(content.id, targetStage);
   };
 
-  return (
-    <div className="space-y-4">
-      {/* Board Header & Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">
-            Production Board (9-Stage Kanban Pipeline)
-          </h2>
-          <p className="text-xs text-slate-500">
-            Track and progress content deliverables from planning brief to verified publication
-          </p>
+  const openContent = (id: string) => {
+    setSelectedContentId(id);
+    setActiveTab('workspace');
+  };
+
+  const daysLate = (content: ContentItem) => Math.round((parseLocalDateTime(today).getTime() - parseLocalDateTime(content.targetPublishDate).getTime()) / DAY);
+
+  const renderCard = (content: ContentItem, stageIndex: number) => {
+    const owner = members.find((member) => member.id === content.picId);
+    const late = isOverdue(content);
+    const previous = STAGES[stageIndex - 1];
+    const next = STAGES[stageIndex + 1];
+    const soon = !late && isOpen(content) && content.targetPublishDate <= weekEndKey;
+    return (
+      <article key={content.id} className={`rounded-xl bg-surface p-3 shadow-card transition-opacity ${isMatch(content) ? '' : 'opacity-40 focus-within:opacity-100 hover:opacity-100'}`}>
+        <div className="flex items-start gap-2.5">
+          <Avatar name={owner?.name ?? '?'} src={owner?.avatar} />
+          <div className="min-w-0">
+            <button type="button" onClick={() => openContent(content.id)} className="line-clamp-2 w-full text-left text-sm font-medium leading-[1.35] text-ink underline-offset-4 hover:underline">
+              {content.title}
+            </button>
+            <p className="mt-0.5 truncate text-xs leading-4 text-muted">{owner?.name ?? 'No owner'}</p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Platform Filter */}
-          <select
-            value={platformFilter}
-            onChange={(e) => setPlatformFilter(e.target.value)}
-            className="text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
-          >
-            <option value="all">All Platforms</option>
-            {settings.platforms.map((p) => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </select>
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+          <span className="mr-0.5">{content.platform}</span>
+          <Tag tone={late ? 'bad' : soon ? 'warn' : 'plain'}>
+            <Clock aria-hidden="true" className="h-3 w-3" />
+            {isOpen(content) ? shortDate(content.targetPublishDate) : shortDate((content.actualPublishDate || content.targetPublishDate).slice(0, 10))}
+          </Tag>
+          {content.priority === 'High' && isOpen(content) && <Tag>High priority</Tag>}
+        </div>
 
-          {/* Member Filter */}
-          <select
-            value={memberFilter}
-            onChange={(e) => setMemberFilter(e.target.value)}
-            className="text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
-          >
-            <option value="all">All Members</option>
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
-            ))}
-          </select>
+        {late && (
+          <p className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-4 text-amber-800">
+            <CircleAlert aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
+            {daysLate(content)} {daysLate(content) === 1 ? 'day' : 'days'} past the publish date.
+          </p>
+        )}
 
+        {(previous || next) && isOpen(content) && (
+          <div className="mt-3 flex items-center gap-1.5">
+            {previous && (
+              <button type="button" onClick={() => handleMoveStage(content, 'prev')} aria-label={`Move ${content.title} back to ${previous}`} title={`Back to ${previous}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted ring-1 ring-inset ring-line transition-colors hover:bg-chip hover:text-ink">
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {next && (
+              <button
+                type="button"
+                onClick={() => handleMoveStage(content, 'next')}
+                aria-label={next === 'Published' ? `Publish ${content.title}` : `Move ${content.title} to ${next}`}
+                className={`h-7 min-w-0 flex-1 rounded-full px-3 text-xs font-medium transition-colors ${next === 'Published' ? 'bg-primary text-on-primary hover:bg-primary-hover' : 'text-ink ring-1 ring-inset ring-line hover:bg-chip'}`}
+              >
+                {next === 'Published' ? 'Publish' : `Move to ${next}`}
+              </button>
+            )}
+          </div>
+        )}
+        {!isOpen(content) && previous && (
+          <button type="button" onClick={() => handleMoveStage(content, 'prev')} aria-label={`Move ${content.title} back to ${previous}`} className="mt-3 h-7 w-full rounded-full px-3 text-xs font-medium text-ink ring-1 ring-inset ring-line transition-colors hover:bg-chip">
+            Back to {previous}
+          </button>
+        )}
+      </article>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <StatStrip
+        label="Production figures"
+        stats={[
+          { label: 'In production', value: open.length, unit: open.length === 1 ? 'item' : 'items', icon: Clapperboard },
+          { label: 'Past publish date', value: overdueCount, icon: Clock, tag: overdueCount ? { text: 'Overdue', tone: 'bad' } : { text: 'On time', tone: 'good' } },
+          { label: 'Waiting for review', value: reviewCount, icon: Eye },
+          { label: 'Published this week', value: publishedThisWeek, icon: Send },
+        ]}
+      />
+
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterPill active={memberFilter === 'all'} onClick={() => setMemberFilter('all')}>Everyone</FilterPill>
+          {myMemberId && <FilterPill active={memberFilter === myMemberId} onClick={() => setMemberFilter(myMemberId)}>My content</FilterPill>}
+          <select aria-label="Filter by member" value={memberFilter} onChange={(e) => setMemberFilter(e.target.value)} className={pillSelect}>
+            <option value="all">All members</option>
+            {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+          <select aria-label="Filter by platform" value={platformFilter} onChange={(e) => setPlatformFilter(e.target.value)} className={pillSelect}>
+            <option value="all">All platforms</option>
+            {settings.platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+          <input type="search" aria-label="Find on this board" placeholder="Find on this board" value={query} onChange={(e) => setQuery(e.target.value)} className="h-8 rounded-full border border-line bg-surface px-3.5 text-[13px] text-ink placeholder:text-muted max-sm:w-full sm:ml-auto sm:w-48" />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <div role="group" aria-label="Quick filters" className="no-scrollbar -my-1 flex min-w-0 gap-2 overflow-x-auto py-1">
+            {quickFilters.map(({ value, label }) => (
+              <FilterPill key={value} active={quick === value} count={boardContents.filter(matchesQuick[value]).length} onClick={() => setQuick(quick === value ? null : value)}>{label}</FilterPill>
+            ))}
+          </div>
+          <p aria-live="polite" className="shrink-0 text-[13px] text-muted max-md:hidden">Showing {matchCount} of {workspaceContents.length} items</p>
         </div>
       </div>
 
-      {/* Horizontal Kanban Scroll Area */}
-      <div className="overflow-x-auto pb-4">
-        <div className="flex items-start gap-3.5 min-w-[1950px]">
+      <div className="-mx-4 overflow-x-auto px-4 pb-3 lg:-mx-6 lg:px-6">
+        <div className="flex w-max items-start gap-2.5">
           {STAGES.map((stage, stageIndex) => {
-            const columnContents = filteredContents.filter((c) => c.status === stage.id);
+            const items = boardContents.filter((content) => content.status === stage);
+            const lateItems = items.filter(isOverdue).length;
+            const isLast = stage === 'Published';
             return (
-              <div
-                key={stage.id}
-                className={`w-72 bg-slate-100/70 rounded-2xl border-t-4 ${stage.color} border-x border-b border-slate-200/80 p-3 flex flex-col max-h-[calc(100vh-210px)]`}
-              >
-                {/* Column Header */}
-                <div className="flex items-center justify-between mb-1 pb-2 border-b border-slate-200/80">
-                  <div>
-                    <span className="text-xs font-bold text-slate-900 block">{stage.label}</span>
-                    <span className="text-[10px] text-slate-500 block truncate">{stage.desc}</span>
-                  </div>
-                  <span className="font-mono text-xs font-bold text-slate-800 bg-white px-2 py-0.5 rounded-md border border-slate-200">
-                    {columnContents.length}
-                  </span>
-                </div>
+              <section key={stage} aria-label={stage} className={`flex w-62 flex-col rounded-xl p-2 ${isLast ? 'bg-primary-soft' : 'bg-column'}`}>
+                <h2 className="flex items-center gap-2 px-1.5 pb-2 pt-1 text-sm font-medium text-ink">
+                  {stage}
+                  <span className="rounded-full bg-ink/8 px-1.5 text-xs leading-5 tabular-nums text-muted">{items.length}</span>
+                  {lateItems > 0 && <span className="ml-auto text-xs font-normal text-muted">{lateItems} overdue</span>}
+                </h2>
 
-                {/* Cards List */}
-                <div className="flex-1 overflow-y-auto space-y-2.5 pt-2 pr-0.5">
-                  {columnContents.map((content) => {
-                    const pic = members.find((m) => m.id === content.picId);
-                    const isOverdue =
-                      content.status !== 'Published' &&
-                      content.targetPublishDate < localDateKey();
-
-                    return (
-                      <div
-                        key={content.id}
-                        className="bg-white rounded-xl p-3 border border-slate-200 shadow-2xs hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between space-y-2 group"
-                      >
-                        {/* Platform & Priority */}
-                        <div className="flex items-center justify-between gap-1 text-[10px]">
-                          <span className={`font-bold px-1.5 py-0.2 rounded ${getPlatformBadge(content.platform)}`}>
-                            {content.platform}
-                          </span>
-                          <span className={`px-1.5 py-0.2 rounded border font-semibold ${getPriorityStyle(content.priority)}`}>
-                            {content.priority}
-                          </span>
-                        </div>
-
-                        {/* Title */}
-                        <button
-                          onClick={() => {
-                            setSelectedContentId(content.id);
-                            setActiveTab('workspace');
-                          }}
-                          className="text-left font-semibold text-xs text-slate-900 group-hover:text-blue-600 line-clamp-2 leading-snug"
-                        >
-                          {content.title}
-                        </button>
-
-                        {/* Pillar */}
-                        <div className="text-[10px] text-slate-500 truncate">
-                          {content.pillar}
-                        </div>
-
-                        {/* Deadlines & Overdue Flag */}
-                        <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100 text-slate-500">
-                          <span className="flex items-center gap-1 font-mono tabular-nums">
-                            <Calendar className="w-3 h-3 text-slate-400" />
-                            {content.targetPublishDate}
-                          </span>
-                          {isOverdue && (
-                            <span className="text-[9px] font-bold text-rose-600 bg-rose-50 px-1 rounded flex items-center gap-0.5">
-                              <AlertTriangle className="w-2.5 h-2.5" />
-                              Overdue
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Contributors & PIC */}
-                        <div className="flex items-center justify-between pt-1 text-[11px]">
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-[10px]" title={pic?.name}>
-                              {pic ? pic.name[0] : 'U'}
-                            </div>
-                            <span className="text-slate-700 truncate max-w-[100px] text-[11px] font-medium">
-                              {pic?.name.split(' ')[0]}
-                            </span>
-                          </div>
-
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            +{content.contributorIds.length} credits
-                          </span>
-                        </div>
-
-                        {/* Stage transition controls */}
-                        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                          <button
-                            disabled={stageIndex === 0}
-                            onClick={() => handleMoveStage(content, 'prev')}
-                            className="p-1 hover:bg-slate-100 rounded text-slate-400 hover:text-slate-800 disabled:opacity-20 transition-colors"
-                            title="Move to previous stage"
-                          >
-                            <ChevronLeft className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              setSelectedContentId(content.id);
-                              setActiveTab('workspace');
-                            }}
-                            className="text-[10px] font-semibold text-slate-600 hover:text-slate-900"
-                          >
-                            Workspace
-                          </button>
-
-                          <button
-                            disabled={stageIndex === STAGES.length - 1}
-                            onClick={() => handleMoveStage(content, 'next')}
-                            className="p-1 hover:bg-slate-100 rounded text-slate-600 hover:text-slate-900 disabled:opacity-20 transition-colors"
-                            title="Move to next stage"
-                          >
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {columnContents.length === 0 && (
-                    <div className="py-12 text-center text-[11px] text-slate-400 italic">
-                      No items
-                    </div>
+                <div className="space-y-2">
+                  {isLast && (
+                    <dl className="rounded-xl bg-surface p-3 text-[13px] shadow-card">
+                      <dt className="font-medium text-ink">This week so far</dt>
+                      <div className="mt-2 flex justify-between"><dt className="text-muted">Published</dt><dd className="font-medium tabular-nums text-ink">{publishedThisWeek}</dd></div>
+                      <div className="mt-1.5 flex justify-between"><dt className="text-muted">Team credits</dt><dd className="font-medium tabular-nums text-ink">{weekCredits} of {weeklyTarget}</dd></div>
+                      <dd aria-hidden="true" className="mt-3 h-1.5 overflow-hidden rounded-full bg-chip"><span className="block h-full rounded-full bg-primary" style={{ width: `${weeklyTarget ? Math.min(100, (weekCredits / weeklyTarget) * 100) : 0}%` }} /></dd>
+                    </dl>
                   )}
+                  {items.map((content) => renderCard(content, stageIndex))}
+                  {items.length === 0 && <p className="px-1.5 py-2 text-[13px] text-muted">No items</p>}
                 </div>
-              </div>
+
+                {stage === 'Planning' && (
+                  <button type="button" onClick={onOpenCreateModal} className="mt-2 flex h-8 items-center justify-center gap-1 rounded-lg text-[13px] text-slate-600 transition-colors hover:bg-ink/5 hover:text-ink">
+                    <Plus className="h-3.5 w-3.5" />Add content
+                  </button>
+                )}
+              </section>
             );
           })}
         </div>

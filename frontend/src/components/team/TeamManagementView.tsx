@@ -1,13 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Users,
-  Plus,
-  Edit2,
-  X,
-} from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { ApiError } from '../../api/client';
 import { Member } from '../../types/cms';
+import { Avatar, Dialog, PageHeader, linkButton, primaryButton, secondaryButton } from '../ui/Page';
 
 export const TeamManagementView: React.FC = () => {
   const {
@@ -17,7 +12,6 @@ export const TeamManagementView: React.FC = () => {
     toggleMemberActive,
     contents,
     debtSummaries,
-    showToast,
     membersLoading,
     membersLoadError,
     searchMemberCandidates,
@@ -93,7 +87,7 @@ export const TeamManagementView: React.FC = () => {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!roleId || (!editingMember && !selectedUser)) {
-      setFormError('Select a registered user and workspace role.');
+      setFormError('Choose a person and a role.');
       return;
     }
     setSubmitting(true);
@@ -112,241 +106,127 @@ export const TeamManagementView: React.FC = () => {
     }
   };
 
+  const activeCount = members.filter((member) => member.active).length;
+  const fieldClass = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink';
+
+  const avatar = (person: { name: string; avatar?: string }) => <Avatar name={person.name} src={person.avatar} />;
+
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">
-            Team Management & Role Allocations
-          </h2>
-          <p className="text-xs text-slate-500">
-            Manage student editorial staff profiles, weekly quota allocations, and production roster permissions.
-          </p>
-        </div>
+    <div className="space-y-5">
+      <PageHeader title="Team" detail={!membersLoading && !membersLoadError ? `${activeCount} active of ${members.length} ${members.length === 1 ? 'member' : 'members'}` : undefined}>
+        <button type="button" onClick={handleOpenAdd} className={primaryButton}>Add member</button>
+      </PageHeader>
 
-        <button
-          onClick={handleOpenAdd}
-          className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#111827] bg-[#F5C518] hover:bg-[#E5B510] active:scale-98 rounded-lg shadow-xs transition-all whitespace-nowrap self-start md:self-auto"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>Add Team Member</span>
-        </button>
-      </div>
+      {membersLoading && <p role="status" className="text-sm text-muted">Loading members…</p>}
+      {!membersLoading && membersLoadError && <p role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{membersLoadError}</p>}
+      {!membersLoading && !membersLoadError && members.length === 0 && <p className="rounded-xl bg-surface shadow-card px-5 py-8 text-sm text-muted">No members in this workspace yet. Add someone who already has an account.</p>}
 
-      {membersLoading && <div role="status" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">Loading workspace members…</div>}
-      {!membersLoading && membersLoadError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">{membersLoadError}</div>}
-      {!membersLoading && !membersLoadError && members.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-xs text-slate-500">No registered team members in this workspace yet.</div>}
-
-      {/* Members Directory Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {members.map((member) => {
-          const summary = debtSummaries.find((s) => s.memberId === member.id);
-          const assignedContents = contents.filter(
-            (c) => c.picId === member.id || c.contributorIds.includes(member.id)
-          );
-
-          return (
-            <div
-              key={member.id}
-              className={`bg-white rounded-2xl border p-4 shadow-2xs flex flex-col justify-between space-y-4 transition-all ${
-                member.active ? 'border-slate-200/80' : 'border-slate-200 opacity-60 bg-slate-50/50'
-              }`}
-            >
-              <div>
-                {/* Header card with avatar & active status */}
-                <div className="flex items-start justify-between gap-3 mb-3">
-                  <div className="flex items-center gap-3">
-                    {member.avatar ? (
-                      <img
-                        src={member.avatar}
-                        alt={member.name}
-                        referrerPolicy="no-referrer"
-                        className="w-12 h-12 rounded-xl object-cover border border-slate-200"
-                      />
-                    ) : (
-                      <div className="w-12 h-12 rounded-xl bg-slate-900 text-[#F5C518] flex items-center justify-center font-bold text-base">
-                        {member.name[0]}
-                      </div>
-                    )}
-                    <div>
-                      <h3 className="font-bold text-sm text-slate-900 leading-tight">
-                        {member.name}
-                      </h3>
-                      <span className="text-[11px] font-semibold text-slate-600 block mt-0.5">
-                        {member.role}
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => handleOpenEdit(member)}
-                    className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg"
-                    title="Edit Profile"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="mb-3 text-[11px] text-slate-500">@{member.username || 'username'}</div>
-
-                {/* Stats Grid */}
-                <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-center text-xs">
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Weekly Quota</span>
-                    <span className="font-mono font-bold text-slate-800">{member.weeklyTarget} Credits</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Earned Credits</span>
-                    <span className="font-mono font-bold text-emerald-600">
-                      {summary?.eligibleCredits || 0}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Active Debt</span>
-                    <span className="font-mono font-bold text-amber-700">
-                      {summary?.currentDebt || 0}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Assigned contents list */}
-                <div className="mt-3 text-xs">
-                  <span className="text-[11px] font-semibold text-slate-600 block mb-1">
-                    Active Projects ({assignedContents.length}):
-                  </span>
-                  <div className="space-y-1">
-                    {assignedContents.slice(0, 2).map((c) => (
-                      <div
-                        key={c.id}
-                        className="text-[11px] text-slate-700 truncate bg-slate-50 px-2 py-1 rounded"
-                      >
-                        • {c.title} ({c.status})
-                      </div>
-                    ))}
-                    {assignedContents.length > 2 && (
-                      <span className="text-[10px] text-slate-400 italic">
-                        +{assignedContents.length - 2} other deliverables
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom active toggle */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500">Roster Status</span>
-                <button
-                  onClick={() => { void toggleMemberActive(member.id); }}
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded transition-colors ${
-                    member.active
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {member.active ? 'Active Roster' : 'Inactive'}
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Modal Add / Edit Member */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-sm font-bold text-slate-900">
-                {editingMember ? 'Edit Team Member Record' : 'Add New Team Member'}
-              </h3>
-              <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-700">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-              {!editingMember ? (
-                <div className="relative">
-                  <label className="mb-1 block font-semibold text-slate-700">Registered user</label>
-                  {selectedUser ? (
-                    <div className="flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-2.5">
-                      {selectedUser.avatar ? <img src={selectedUser.avatar} alt="" className="h-9 w-9 rounded-full object-cover" /> : <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 font-bold text-[#F5C518]">{selectedUser.name.slice(0, 1)}</div>}
-                      <div className="min-w-0 flex-1"><div className="truncate font-semibold text-slate-800">{selectedUser.name}</div><div className="text-[11px] text-slate-500">@{selectedUser.username}</div></div>
-                      <button type="button" onClick={() => { setSelectedUser(null); setUsernameQuery(''); }} className="rounded p-1 text-slate-500 hover:bg-white" aria-label="Clear selected user"><X className="h-4 w-4" /></button>
-                    </div>
-                  ) : (
-                    <>
-                      <input
-                        type="search"
-                        value={usernameQuery}
-                        onChange={(event) => { setUsernameQuery(event.target.value); setFormError(''); }}
-                        placeholder="Search by username"
-                        aria-label="Search registered users by username"
-                        autoComplete="off"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-[#F5C518] focus:ring-2 focus:ring-[#F5C518]/20"
-                      />
-                      {usernameQuery.trim().length > 0 && usernameQuery.trim().length < 2 && <p className="mt-1 text-[10px] text-slate-400">Type at least 2 characters.</p>}
-                      {(candidateLoading || candidateResults.length > 0 || (usernameQuery.trim().length >= 2 && !candidateLoading)) && (
-                        <div role="listbox" aria-label="Registered users" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-                          {candidateLoading && <div className="px-3 py-2 text-[11px] text-slate-500">Searching users...</div>}
-                          {!candidateLoading && candidateResults.map((user) => (
-                            <button
-                              key={user.id}
-                              type="button"
-                              role="option"
-                              aria-selected="false"
-                              onClick={() => { setSelectedUser(user); setUsernameQuery(''); setCandidateResults([]); }}
-                              className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-slate-50"
-                            >
-                              {user.avatar ? <img src={user.avatar} alt="" className="h-8 w-8 rounded-full object-cover" /> : <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 font-bold text-slate-700">{user.name.slice(0, 1)}</div>}
-                              <span className="min-w-0"><span className="block truncate text-xs font-semibold text-slate-800">@{user.username}</span><span className="block truncate text-[11px] text-slate-500">{user.name}</span></span>
-                            </button>
-                          ))}
-                          {!candidateLoading && candidateResults.length === 0 && <div className="px-3 py-2 text-[11px] text-slate-500">No eligible registered users found.</div>}
+      {members.length > 0 && (
+        <div className="relative overflow-x-auto rounded-xl bg-surface shadow-card">
+          <table className="w-full min-w-[820px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-line text-[13px] text-muted">
+                <th className="px-5 py-3 font-medium">Member</th>
+                <th className="px-3 py-3 font-medium">Role</th>
+                <th className="px-3 py-3 text-right font-medium">Weekly target</th>
+                <th className="px-3 py-3 text-right font-medium">Credits, all time</th>
+                <th className="px-3 py-3 text-right font-medium">Debt</th>
+                <th className="px-3 py-3 text-right font-medium">Open content</th>
+                <th className="px-5 py-3"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {members.map((member) => {
+                const summary = debtSummaries.find((s) => s.memberId === member.id);
+                const openContents = contents.filter((c) => c.status !== 'Published' && (c.picId === member.id || c.contributorIds.includes(member.id)));
+                const debt = summary?.currentDebt || 0;
+                return (
+                  <tr key={member.id}>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        {avatar(member)}
+                        <div className="min-w-0">
+                          <span className="block font-medium text-ink">{member.name}</span>
+                          <span className="block text-[13px] text-muted">{member.username && `@${member.username}`}{!member.active && `${member.username ? ', ' : ''}inactive`}</span>
                         </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              ) : (
-                <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  {editingMember.avatar ? <img src={editingMember.avatar} alt="" className="h-9 w-9 rounded-full object-cover" /> : <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 font-bold text-slate-700">{editingMember.name.slice(0, 1)}</div>}
-                  <div><div className="font-semibold text-slate-800">{editingMember.name}</div><div className="text-[11px] text-slate-500">@{editingMember.username}</div></div>
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">Workspace role</label>
-                <select value={roleId} onChange={(event) => setRoleId(event.target.value)} required disabled={roles.length === 0} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900">
-                  {roles.length === 0 && <option value="">No assignable roles available</option>}
-                  {roles.map((availableRole) => <option key={availableRole.id} value={availableRole.id}>{availableRole.name}</option>)}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Weekly Output Quota (Default: 2 Credits)</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  value={weeklyTarget}
-                  onChange={(event) => setWeeklyTarget(Number(event.target.value))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-slate-900"
-                />
-              </div>
-
-              {formError && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] leading-4 text-rose-700">{formError}</div>}
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button type="button" onClick={() => setShowAddModal(false)} className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-                <button type="submit" disabled={submitting || roles.length === 0} className="px-4 py-2 bg-[#F5C518] hover:bg-[#E5B510] text-[#111827] font-bold rounded-lg shadow-xs disabled:cursor-wait disabled:opacity-60">
-                  {submitting ? 'Saving...' : editingMember ? 'Save Changes' : 'Add Member'}
-                </button>
-              </div>
-            </form>
-          </div>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-ink">{member.role}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-ink">{member.weeklyTarget}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-ink">{summary?.eligibleCredits || 0}</td>
+                    <td className={`px-3 py-3 text-right tabular-nums ${debt > 0 ? 'font-medium text-rose-700' : 'text-ink'}`}>{debt}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-ink" title={openContents.map((c) => c.title).join('\n') || undefined}>{openContents.length}</td>
+                    <td className="whitespace-nowrap px-5 py-3 text-right">
+                      <button type="button" onClick={() => handleOpenEdit(member)} aria-label={`Edit ${member.name}`} className={linkButton}>Edit</button>
+                      <button type="button" onClick={() => { void toggleMemberActive(member.id); }} aria-label={`${member.active ? 'Deactivate' : 'Activate'} ${member.name}`} className={`${linkButton} ml-4`}>
+                        {member.active ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
+      )}
+
+      {showAddModal && (
+        <Dialog title={editingMember ? 'Edit member' : 'Add member'} onClose={() => setShowAddModal(false)}>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {editingMember ? (
+              <div className="flex items-center gap-3">
+                {avatar(editingMember)}
+                <div className="min-w-0"><div className="truncate text-sm font-medium text-ink">{editingMember.name}</div><div className="text-[13px] text-muted">@{editingMember.username}</div></div>
+              </div>
+            ) : selectedUser ? (
+              <div className="flex items-center gap-3 rounded-lg bg-chip p-3">
+                {avatar(selectedUser)}
+                <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-ink">{selectedUser.name}</div><div className="text-[13px] text-muted">@{selectedUser.username}</div></div>
+                <button type="button" onClick={() => { setSelectedUser(null); setUsernameQuery(''); }} className={linkButton}>Change</button>
+              </div>
+            ) : (
+              <div>
+                <label htmlFor="member-username" className="mb-1 block text-[13px] font-medium text-ink">Username</label>
+                <input id="member-username" type="search" value={usernameQuery} onChange={(event) => { setUsernameQuery(event.target.value); setFormError(''); }} placeholder="Search by username" autoComplete="off" className={fieldClass} />
+                <p className="mt-1 text-[13px] text-muted">
+                  {usernameQuery.trim().length < 2 ? 'The person needs an account first. Type at least 2 letters.' : candidateLoading ? 'Searching…' : candidateResults.length === 0 ? 'No matching account.' : 'Choose a person:'}
+                </p>
+                {candidateResults.length > 0 && (
+                  <ul className="mt-1 max-h-52 overflow-y-auto rounded-lg border border-line p-1">
+                    {candidateResults.map((user) => (
+                      <li key={user.id}>
+                        <button type="button" onClick={() => { setSelectedUser(user); setUsernameQuery(''); setCandidateResults([]); }} className="flex w-full items-center gap-3 rounded-md p-2 text-left hover:bg-chip">
+                          {avatar(user)}
+                          <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink">{user.name}</span><span className="block truncate text-[13px] text-muted">@{user.username}</span></span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="member-role" className="mb-1 block text-[13px] font-medium text-ink">Role</label>
+              <select id="member-role" value={roleId} onChange={(event) => setRoleId(event.target.value)} required disabled={roles.length === 0} className={fieldClass}>
+                {roles.length === 0 && <option value="">No roles available</option>}
+                {roles.map((availableRole) => <option key={availableRole.id} value={availableRole.id}>{availableRole.name}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="member-target" className="mb-1 block text-[13px] font-medium text-ink">Weekly target, in credits</label>
+              <input id="member-target" type="number" min="1" max="10" value={weeklyTarget} onChange={(event) => setWeeklyTarget(Number(event.target.value))} className={fieldClass} />
+            </div>
+
+            {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-[13px] text-rose-700">{formError}</p>}
+
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setShowAddModal(false)} className={secondaryButton}>Cancel</button>
+              <button type="submit" disabled={submitting || roles.length === 0} className={primaryButton}>{submitting ? 'Saving…' : editingMember ? 'Save member' : 'Add member'}</button>
+            </div>
+          </form>
+        </Dialog>
       )}
     </div>
   );

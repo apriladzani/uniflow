@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Check, ChevronLeft, ChevronRight, Eye, Film, Folder, Grid2X2, Image as ImageIcon,
+  Check, ChevronLeft, ChevronRight, Film, Folder, Grid2X2, Image as ImageIcon,
   List as ListIcon, Loader2, RefreshCw, Search, Trash2, X,
 } from 'lucide-react';
 import { api, apiUrl } from '../../api/client';
@@ -115,19 +115,19 @@ function MediaPickerModal({
     finally { setConfirming(false); }
   };
 
-  return <div role="dialog" aria-modal="true" aria-labelledby="media-picker-title" className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3 sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && !confirming) onClose(); }}>
-    <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+  return <div role="dialog" aria-modal="true" aria-labelledby="media-picker-title" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-3 sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && !confirming) onClose(); }}>
+    <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-surface shadow-card shadow-xl">
       <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-        <div><h2 id="media-picker-title" className="text-lg font-bold text-slate-900">Select from Media Library</h2><p className="mt-0.5 text-xs text-slate-500">Choose one existing Kroombox file for this footage section.</p></div>
+        <div><h2 id="media-picker-title" className="text-lg font-bold text-slate-900">Select from Media Library</h2><p className="mt-0.5 text-[13px] text-slate-500">Choose one file for this scene.</p></div>
         <button type="button" onClick={onClose} disabled={confirming} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close media picker"><X className="h-5 w-5" /></button>
       </header>
 
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3">
         <nav aria-label="Folder breadcrumbs" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-xs">
-          <button type="button" onClick={() => openBreadcrumb(-1)} className={`shrink-0 rounded px-1.5 py-1 font-semibold ${folderPath.length ? 'text-indigo-700 hover:bg-indigo-50' : 'text-slate-900'}`}>Workspace media</button>
-          {folderPath.map((folder, index) => <React.Fragment key={folder.id}><ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" /><button type="button" onClick={() => openBreadcrumb(index)} className={`max-w-40 truncate rounded px-1.5 py-1 font-semibold ${index === folderPath.length - 1 ? 'text-slate-900' : 'text-indigo-700 hover:bg-indigo-50'}`}>{folder.name}</button></React.Fragment>)}
+          <button type="button" onClick={() => openBreadcrumb(-1)} className={`shrink-0 rounded px-1.5 py-1 font-semibold ${folderPath.length ? 'text-muted underline underline-offset-4 hover:text-ink' : 'text-slate-900'}`}>Workspace media</button>
+          {folderPath.map((folder, index) => <React.Fragment key={folder.id}><ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" /><button type="button" onClick={() => openBreadcrumb(index)} className={`max-w-40 truncate rounded px-1.5 py-1 font-semibold ${index === folderPath.length - 1 ? 'text-slate-900' : 'text-muted underline underline-offset-4 hover:text-ink'}`}>{folder.name}</button></React.Fragment>)}
         </nav>
-        <div className="relative min-w-[200px] flex-1 sm:max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search this folder" className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" /></div>
+        <div className="relative min-w-[200px] flex-1 sm:max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search this folder" className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-primary" /></div>
         <div className="flex items-center rounded-lg border border-slate-200 p-0.5">
           <button type="button" onClick={() => setViewMode('grid')} aria-label="Grid view" aria-pressed={viewMode === 'grid'} className={`rounded-md p-1.5 ${viewMode === 'grid' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100'}`}><Grid2X2 className="h-4 w-4" /></button>
           <button type="button" onClick={() => setViewMode('list')} aria-label="List view" aria-pressed={viewMode === 'list'} className={`rounded-md p-1.5 ${viewMode === 'list' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100'}`}><ListIcon className="h-4 w-4" /></button>
@@ -139,31 +139,31 @@ function MediaPickerModal({
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {loading && <div className="mb-3 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading folders and files…</div>}
         {folders.length > 0 && <div className="mb-4">
-          <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Folders</h3>
+          <h3 className="mb-2 text-[13px] font-semibold text-ink">Folders</h3>
           <div className={viewMode === 'grid' ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4' : 'space-y-1'}>
-            {folders.map((folder) => <button type="button" key={folder.id} onClick={() => openFolder(folder)} className={`flex min-w-0 items-center gap-2 rounded-xl border border-amber-100 bg-amber-50/60 p-3 text-left hover:border-amber-300 hover:bg-amber-50 ${viewMode === 'list' ? 'w-full' : ''}`}><Folder className="h-5 w-5 shrink-0 fill-amber-200 text-amber-600" /><span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700">{folder.name}</span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></button>)}
+            {folders.map((folder) => <button type="button" key={folder.id} onClick={() => openFolder(folder)} className={`flex min-w-0 items-center gap-2 rounded-xl bg-surface shadow-card p-3 text-left hover:bg-chip ${viewMode === 'list' ? 'w-full' : ''}`}><Folder className="h-5 w-5 shrink-0 text-muted" /><span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700">{folder.name}</span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></button>)}
           </div>
         </div>}
         {assets.length > 0 && <div>
-          <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Files <span className="font-normal normal-case">· {pagination.total}</span></h3>
+          <h3 className="mb-2 text-[13px] font-semibold text-ink">Files <span className="font-normal text-muted">({pagination.total})</span></h3>
           <div className={viewMode === 'grid' ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4' : 'space-y-1'}>
             {assets.map((asset) => {
               const active = selected?.id === asset.id;
               const isImage = asset.mimeType.startsWith('image/');
               const isVideo = asset.mimeType.startsWith('video/');
-              return <button type="button" key={asset.id} onClick={() => setSelected(asset)} aria-pressed={active} className={`group min-w-0 overflow-hidden rounded-xl border text-left transition ${active ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-200' : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'} ${viewMode === 'list' ? 'flex w-full items-center gap-3 p-2' : ''}`}>
+              return <button type="button" key={asset.id} onClick={() => setSelected(asset)} aria-pressed={active} className={`group min-w-0 overflow-hidden rounded-xl border text-left transition ${active ? 'border-primary bg-primary-soft ring-2 ring-primary' : 'border-slate-200 bg-white hover:border-slate-300'} ${viewMode === 'list' ? 'flex w-full items-center gap-3 p-2' : ''}`}>
                 {viewMode === 'grid' ? <>
-                  <div className="relative h-28 overflow-hidden bg-slate-900">
+                  <div className="relative h-28 overflow-hidden bg-chip">
                     {(isImage || isVideo) ? isVideo ? <video src={assetPreviewUrl(workspaceId, asset.id)} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <img src={assetPreviewUrl(workspaceId, asset.id)} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-slate-500"><Film className="h-8 w-8" /></div>}
-                    <span className="absolute left-2 top-2 rounded-md bg-black/65 p-1 text-white">{isImage ? <ImageIcon className="h-3.5 w-3.5" /> : <Film className="h-3.5 w-3.5" />}</span>
-                    {active && <span className="absolute right-2 top-2 rounded-full bg-indigo-600 p-1 text-white"><Check className="h-3.5 w-3.5" /></span>}
+                    <span className="absolute left-2 top-2 rounded-md bg-black/65 p-1 text-[#ffffff]">{isImage ? <ImageIcon className="h-3.5 w-3.5" /> : <Film className="h-3.5 w-3.5" />}</span>
+                    {active && <span className="absolute right-2 top-2 rounded-full bg-primary p-1 text-on-primary"><Check className="h-3.5 w-3.5" /></span>}
                   </div>
-                  <span className="block truncate px-3 py-2.5 text-xs font-semibold text-slate-800" title={asset.name}>{asset.name}</span>
+                  <span className="block truncate px-3 py-2.5 text-[13px] font-semibold text-slate-800" title={asset.name}>{asset.name}</span>
                 </> : <>
-                  <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-900">
+                  <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-chip">
                     {(isImage || isVideo) ? isVideo ? <video src={assetPreviewUrl(workspaceId, asset.id)} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <img src={assetPreviewUrl(workspaceId, asset.id)} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-slate-500"><Film className="h-5 w-5" /></div>}
                   </div>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{asset.name}</span><span className="shrink-0 text-xs text-slate-400">{asset.mimeType}</span>{active && <Check className="h-4 w-4 text-indigo-600" />}
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{asset.name}</span><span className="shrink-0 text-xs text-slate-400">{asset.mimeType}</span>{active && <Check className="h-4 w-4 text-ink" />}
                 </>}
               </button>;
             })}
@@ -178,7 +178,7 @@ function MediaPickerModal({
           {selected && <span className="max-w-[220px] truncate text-slate-700">Selected: {selected.name}</span>}
           {!selected && currentAssetId && <span>Choose one file to confirm.</span>}
         </div>
-        <div className="ml-auto flex items-center gap-2"><button type="button" onClick={onClose} disabled={confirming} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button><button type="button" onClick={() => void confirm()} disabled={!selected || confirming} className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40">{confirming && <Loader2 className="h-4 w-4 animate-spin" />}Confirm selection</button></div>
+        <div className="ml-auto flex items-center gap-2"><button type="button" onClick={onClose} disabled={confirming} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button><button type="button" onClick={() => void confirm()} disabled={!selected || confirming} className="flex items-center gap-2 rounded-lg bg-action px-4 py-2 text-sm font-semibold text-on-action hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40">{confirming && <Loader2 className="h-4 w-4 animate-spin" />}Use file</button></div>
       </footer>
     </div>
   </div>;
@@ -229,22 +229,22 @@ export const SelectFootage: React.FC<Props> = ({ label, workspaceId, sceneId, se
 
   return <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-xs font-semibold text-slate-600">{label} footage</span>
-      <span className="text-[10px] text-slate-400">Optional · from Media Library</span>
+      <span className="text-[13px] font-medium text-ink">{label} footage</span>
+      <span className="text-[13px] text-muted">Optional</span>
     </div>
-    {!sceneId ? <p className="mt-1 text-[10px] text-slate-500">Save the scene first to attach footage.</p> : <>
+    {!sceneId ? <p className="mt-1 text-[13px] text-slate-500">Save the scene first to attach footage.</p> : <>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" disabled={!workspaceId || busy} onClick={() => { setError(''); setShowPicker(true); }} className="flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"><Folder className="h-3.5 w-3.5" />Browse Media</button>
-        {activeAsset ? <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-emerald-100 bg-white p-1.5">
-          <div className="h-10 w-14 shrink-0 overflow-hidden rounded bg-slate-900">{activeAsset.mimeType.startsWith('image/') ? <img src={assetPreviewUrl(workspaceId || '', activeAsset.cdnFileId)} alt="" className="h-full w-full object-cover" /> : activeAsset.mimeType.startsWith('video/') ? <video src={assetPreviewUrl(workspaceId || '', activeAsset.cdnFileId)} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-slate-500"><Film className="h-4 w-4" /></div>}</div>
-          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-700" title={activeAsset.name}>{activeAsset.name}{currentLinks.length > 1 ? ` +${currentLinks.length - 1} more` : ''}</span>
-          <button type="button" disabled={busy} onClick={() => setPreviewAsset(activeAsset)} className="flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"><Eye className="h-3.5 w-3.5" />Preview</button>
-          <button type="button" disabled={busy} onClick={() => void unlink()} title="Unlink footage; CDN file remains in Media Library" className="rounded p-1.5 text-rose-600 hover:bg-rose-50" aria-label={`Unlink ${label} footage`}><Trash2 className="h-4 w-4" /></button>
-        </div> : <span className="text-xs text-slate-400">No footage selected</span>}
+        <button type="button" disabled={!workspaceId || busy} onClick={() => { setError(''); setShowPicker(true); }} className="flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-chip disabled:opacity-50">{activeAsset ? 'Change file' : 'Choose file'}</button>
+        {activeAsset ? <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-surface p-1.5">
+          <div className="h-10 w-14 shrink-0 overflow-hidden rounded bg-chip">{activeAsset.mimeType.startsWith('image/') ? <img src={assetPreviewUrl(workspaceId || '', activeAsset.cdnFileId)} alt="" className="h-full w-full object-cover" /> : activeAsset.mimeType.startsWith('video/') ? <video src={assetPreviewUrl(workspaceId || '', activeAsset.cdnFileId)} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-slate-500"><Film className="h-4 w-4" /></div>}</div>
+          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink" title={activeAsset.name}>{activeAsset.name}{currentLinks.length > 1 ? ` +${currentLinks.length - 1} more` : ''}</span>
+          <button type="button" disabled={busy} onClick={() => setPreviewAsset(activeAsset)} className="flex items-center gap-1 rounded px-2 py-1 text-[13px] font-medium text-muted hover:bg-chip hover:text-ink">Preview</button>
+          <button type="button" disabled={busy} onClick={() => void unlink()} title="Remove from this scene. The file stays in the Media Library." className="rounded p-1.5 text-rose-600 hover:bg-rose-50" aria-label={`Unlink ${label} footage`}><Trash2 className="h-4 w-4" /></button>
+        </div> : <span className="text-[13px] text-muted">No file chosen</span>}
       </div>
-      {error && <p role="alert" className="mt-1.5 text-[11px] text-rose-700">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-[13px] text-rose-700">{error}</p>}
     </>}
     {showPicker && workspaceId && <MediaPickerModal workspaceId={workspaceId} currentAssetId={activeAsset?.cdnFileId} onClose={() => setShowPicker(false)} onConfirm={saveSelection} />}
-    {previewAsset && workspaceId && <div role="dialog" aria-modal="true" className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/70 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewAsset(null); }}><div className="w-full max-w-3xl overflow-hidden rounded-2xl bg-white p-4 shadow-2xl"><div className="mb-3 flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label} preview</p><h3 className="truncate text-sm font-bold text-slate-900">{previewAsset.name}</h3></div><button type="button" onClick={() => setPreviewAsset(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close preview"><X className="h-5 w-5" /></button></div><div className="flex max-h-[72vh] min-h-48 items-center justify-center overflow-hidden rounded-xl bg-slate-950">{previewAsset.mimeType.startsWith('image/') ? <img src={assetPreviewUrl(workspaceId, previewAsset.cdnFileId)} alt={previewAsset.name} className="max-h-[72vh] max-w-full object-contain" /> : <video src={assetPreviewUrl(workspaceId, previewAsset.cdnFileId)} controls autoPlay playsInline className="max-h-[72vh] w-full" />}</div><div className="mt-3 flex justify-end"><button type="button" onClick={() => setPreviewAsset(null)} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Close</button></div></div></div>}
+    {previewAsset && workspaceId && <div role="dialog" aria-modal="true" aria-label={`${label} preview`} className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewAsset(null); }}><div className="w-full max-w-3xl overflow-hidden rounded-xl bg-white p-4 shadow-xl"><div className="mb-3 flex items-center justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-sm font-bold text-slate-900">{previewAsset.name}</h3></div><button type="button" onClick={() => setPreviewAsset(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close preview"><X className="h-5 w-5" /></button></div><div className="flex max-h-[72vh] min-h-48 items-center justify-center overflow-hidden rounded-xl bg-black">{previewAsset.mimeType.startsWith('image/') ? <img src={assetPreviewUrl(workspaceId, previewAsset.cdnFileId)} alt={previewAsset.name} className="max-h-[72vh] max-w-full object-contain" /> : <video src={assetPreviewUrl(workspaceId, previewAsset.cdnFileId)} controls autoPlay playsInline className="max-h-[72vh] w-full" />}</div></div></div>}
   </div>;
 };

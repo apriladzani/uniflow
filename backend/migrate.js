@@ -42,6 +42,7 @@ const googleAuthMigrationVersion = '012_google_auth';
 const passwordResetMigrationVersion = '013_password_reset_otps';
 const passwordResetTokenMigrationVersion = '014_password_reset_tokens';
 const platformAdminMigrationVersion = '015_platform_admin';
+const aiCredentialsMigrationVersion = '016_ai_provider_credentials';
 const expectedTables = [
   'schema_migrations', 'users', 'user_sessions', 'workspaces', 'roles', 'permissions',
   'role_permissions', 'workspace_members', 'workspace_invitations', 'workflow_stages',
@@ -403,6 +404,29 @@ try {
     await connection.execute('INSERT INTO schema_migrations (version, name) VALUES (?, ?)', [platformAdminMigrationVersion, 'Platform admin flag and app-wide settings']);
   }
 
+  const [[aiCredentialsMigration]] = await connection.execute(
+    'SELECT version FROM schema_migrations WHERE version = ? LIMIT 1', [aiCredentialsMigrationVersion]
+  );
+  if (!aiCredentialsMigration) {
+    // One row per workspace and provider. Kept apart from workspace_settings so "reset settings" never touches a key.
+    await connection.query(`CREATE TABLE IF NOT EXISTS ai_provider_credentials (
+      workspace_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+      provider VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+      encrypted_key VARBINARY(2048) NOT NULL,
+      key_hint VARCHAR(8) NOT NULL,
+      last_test_status ENUM('ok','failed') NULL,
+      last_test_message VARCHAR(255) NULL,
+      last_tested_at TIMESTAMP(3) NULL,
+      updated_by_user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+      created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+      PRIMARY KEY (workspace_id, provider),
+      CONSTRAINT fk_ai_credentials_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE,
+      CONSTRAINT fk_ai_credentials_user FOREIGN KEY (updated_by_user_id) REFERENCES users (id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await connection.execute('INSERT INTO schema_migrations (version, name) VALUES (?, ?)', [aiCredentialsMigrationVersion, 'Encrypted AI provider keys per workspace']);
+  }
+
   const [[fkCountRow]] = await connection.query(
     `SELECT COUNT(*) AS count FROM information_schema.TABLE_CONSTRAINTS
      WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY'`
@@ -425,7 +449,7 @@ try {
     additiveTablesCreated: ['storyboard_scene_media_links', 'media_upload_requests', 'workspace_cdn_roots'],
     totalCmsTables: expectedTables.length + 3,
     foreignKeyCount,
-    migrationRecorded: [migrationVersion, usernameMigrationVersion, storyboardMigrationVersion, footageMigrationVersion, virtualMediaMigrationVersion, cdnParentMigrationVersion, uploadIdempotencyMigrationVersion, workspaceCdnRootsMigrationVersion, publicationCreditsMigrationVersion, slugRoutingMigrationVersion, userProfileMigrationVersion, googleAuthMigrationVersion, passwordResetMigrationVersion, passwordResetTokenMigrationVersion, platformAdminMigrationVersion],
+    migrationRecorded: [migrationVersion, usernameMigrationVersion, storyboardMigrationVersion, footageMigrationVersion, virtualMediaMigrationVersion, cdnParentMigrationVersion, uploadIdempotencyMigrationVersion, workspaceCdnRootsMigrationVersion, publicationCreditsMigrationVersion, slugRoutingMigrationVersion, userProfileMigrationVersion, googleAuthMigrationVersion, passwordResetMigrationVersion, passwordResetTokenMigrationVersion, platformAdminMigrationVersion, aiCredentialsMigrationVersion],
     usernameColumnAdded: true,
     backfilledVerifiedPublications,
     backfilledContentCredits,

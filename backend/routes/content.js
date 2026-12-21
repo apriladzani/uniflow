@@ -90,7 +90,7 @@ async function loadStudio(connection, workspaceId, contentId) {
   };
 }
 
-async function saveStudio(connection, workspaceId, contentId, actorId, body) {
+export async function saveStudio(connection, workspaceId, contentId, actorId, body) {
   const [contents] = await connection.execute('SELECT id,title FROM content_plans WHERE workspace_id=? AND id=? LIMIT 1', [workspaceId, contentId]);
   if (!contents.length) return false;
   const hasScenes = Object.hasOwn(body, 'scenes');
@@ -182,7 +182,7 @@ async function saveStudio(connection, workspaceId, contentId, actorId, body) {
   return true;
 }
 
-function validate(body) {
+export function validate(body) {
   if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 255) return 'Title is required and must be at most 255 characters.';
   if (typeof body.description !== 'string' || body.description.length > 60000) return 'Description is invalid.';
   if (typeof body.platform !== 'string' || !body.platform.trim() || body.platform.trim().length > 50) return 'Platform is invalid.';
@@ -296,7 +296,7 @@ async function validateMembers(connection, workspaceId, picId, contributorIds) {
   }
 }
 
-async function loadContent(connection, workspaceId, contentId) {
+export async function loadContent(connection, workspaceId, contentId) {
   const [rows] = await connection.execute(
     'SELECT c.*,s.stage_key,s.name AS stage_name FROM content_plans c JOIN workflow_stages s ON s.workspace_id=c.workspace_id AND s.id=c.stage_id WHERE c.workspace_id=? AND c.id=? LIMIT 1',
     [workspaceId, contentId]
@@ -307,6 +307,28 @@ async function loadContent(connection, workspaceId, contentId) {
     [workspaceId, contentId]
   );
   return { ...serialize(rows[0], contributors.map((row) => row.user_id)), ...await loadStudio(connection, workspaceId, contentId) };
+}
+
+// Inserts a validated content plan inside the caller's transaction. Shared with the AI agent's tools.
+export async function insertContent(connection, workspaceId, actorId, body) {
+  const contentId = randomUUID();
+  await ensureStages(connection, workspaceId);
+  await validateMembers(connection, workspaceId, body.picId || null, body.contributorIds);
+  const contentSlug = await uniqueContentSlug(connection, workspaceId, body.title.trim());
+  const [foundStages] = await connection.execute(
+    'SELECT id FROM workflow_stages WHERE workspace_id=? AND stage_key=? AND is_active=TRUE LIMIT 1',
+    [workspaceId, stages[body.status][0]]
+  );
+  await connection.execute(
+    'INSERT INTO content_plans (id,workspace_id,slug,title,description,platform_key,format_key,pillar,priority,stage_id,assigned_to_user_id,target_publish_at,actual_publish_at,published_url,verified_at,script_notes,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [contentId, workspaceId, contentSlug, body.title.trim(), body.description.trim() || null, body.platform.trim(), body.format.trim(),
+      body.pillar.trim() || null, body.priority, foundStages[0].id, body.picId || null, calendarDateTime(body.targetPublishDate),
+      body.actualPublishDate || null, body.publishedUrl || null, body.verifiedAt || null, body.scriptNotes || null, actorId]
+  );
+  for (const userId of body.contributorIds) {
+    await connection.execute('INSERT INTO content_contributors (workspace_id,content_id,user_id) VALUES (?,?,?)', [workspaceId, contentId, userId]);
+  }
+  return contentId;
 }
 
 contentRouter.get('/:workspaceId/content', requireWorkspacePermission('content.read'), async (request, response, next) => {
@@ -338,27 +360,11 @@ contentRouter.post('/:workspaceId/content', requireWorkspacePermission('content.
   const publicationMessage = publicationVerificationError(body);
   if (publicationMessage) return response.status(400).json({ error: 'PUBLICATION_VERIFICATION_REQUIRED', message: publicationMessage });
   const workspaceId = request.params.workspaceId;
-  const contentId = randomUUID();
   let connection;
   try {
     connection = await pool.getConnection();
     await connection.beginTransaction();
-    await ensureStages(connection, workspaceId);
-    await validateMembers(connection, workspaceId, body.picId || null, body.contributorIds);
-    const contentSlug = await uniqueContentSlug(connection, workspaceId, body.title.trim());
-    const [foundStages] = await connection.execute(
-      'SELECT id FROM workflow_stages WHERE workspace_id=? AND stage_key=? AND is_active=TRUE LIMIT 1',
-      [workspaceId, stages[body.status][0]]
-    );
-    await connection.execute(
-      'INSERT INTO content_plans (id,workspace_id,slug,title,description,platform_key,format_key,pillar,priority,stage_id,assigned_to_user_id,target_publish_at,actual_publish_at,published_url,verified_at,script_notes,created_by_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      [contentId, workspaceId, contentSlug, body.title.trim(), body.description.trim() || null, body.platform.trim(), body.format.trim(),
-        body.pillar.trim() || null, body.priority, foundStages[0].id, body.picId || null, calendarDateTime(body.targetPublishDate),
-        body.actualPublishDate || null, body.publishedUrl || null, body.verifiedAt || null, body.scriptNotes || null, request.user.id]
-    );
-    for (const userId of body.contributorIds) {
-      await connection.execute('INSERT INTO content_contributors (workspace_id,content_id,user_id) VALUES (?,?,?)', [workspaceId, contentId, userId]);
-    }
+    const contentId = await insertContent(connection, workspaceId, request.user.id, body);
     await awardVerifiedPublicationCredits(connection, workspaceId, contentId, request.user.id);
     await connection.commit();
     response.status(201).json({ content: await loadContent(pool, workspaceId, contentId) });

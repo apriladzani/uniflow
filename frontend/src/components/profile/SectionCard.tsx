@@ -53,7 +53,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
     <button
       type="submit"
       disabled={!dirty || saving}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-ink transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 max-md:w-full"
+      className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-action px-5 text-sm font-semibold text-on-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 max-md:w-full"
     >
       {saving && <Loader2 className="h-4 w-4 animate-spin" />}
       {saving ? 'Menyimpan…' : 'Simpan perubahan'}
@@ -64,12 +64,12 @@ export const SectionCard: React.FC<SectionCardProps> = ({
     <section
       id={`profile-card-${id}`}
       aria-labelledby={`profile-card-${id}-title`}
-      className={`scroll-mt-24 rounded-2xl border p-6 shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-colors duration-150 max-md:p-5 ${
-        isEditing ? 'border-primary-border bg-surface-muted' : 'border-line bg-surface'
+      className={`scroll-mt-24 rounded-xl p-5 transition-colors duration-150 ${
+        isEditing ? 'bg-surface shadow-card ring-1 ring-primary-border' : 'bg-surface shadow-card'
       }`}
     >
       <div className="mb-5 flex items-center justify-between gap-3">
-        <h3 id={`profile-card-${id}-title`} className="text-lg font-bold leading-[26px] text-ink">{title}</h3>
+        <h3 id={`profile-card-${id}-title`} className="text-[15px] font-semibold leading-6 text-ink">{title}</h3>
         {isEditing ? (
           <button
             type="button"
@@ -85,7 +85,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
             onClick={onEdit}
             aria-expanded={false}
             aria-label={`Edit ${title}`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted"
           >
             <Pencil className="h-4 w-4" />
             Edit
@@ -130,10 +130,10 @@ export const ViewField: React.FC<{ label: string; highlight?: boolean; children?
 }) => {
   const empty = children === null || children === undefined || children === '' || (Array.isArray(children) && children.length === 0);
   return (
-    // Turns yellow instantly, then fades out over 1.2s once `highlight` goes false.
+    // Turns green instantly, then fades out over 1.2s once `highlight` goes false.
     <div className={`-mx-2 rounded-lg px-2 py-1 transition-colors ${highlight ? 'bg-primary-soft' : 'bg-transparent duration-[1200ms]'} ${className}`}>
       <dt className="text-[13px] font-medium leading-[18px] text-muted">{label}</dt>
-      <dd className="mt-1 text-[15px] font-semibold leading-[22px] text-ink">
+      <dd className="mt-1 text-[15px] font-medium leading-[22px] text-ink">
         {empty ? <span className="font-normal text-subtle">—</span> : children}
       </dd>
     </div>
@@ -142,7 +142,7 @@ export const ViewField: React.FC<{ label: string; highlight?: boolean; children?
 
 /** Shared input styling (design spec §4.4). */
 export const inputClass =
-  'h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] font-medium text-ink placeholder:text-subtle outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-chip disabled:text-muted aria-[invalid=true]:border-red-600';
+  'h-11 w-full rounded-lg border border-line bg-surface px-3.5 text-[15px] font-medium text-ink placeholder:text-subtle outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-chip disabled:text-muted aria-[invalid=true]:border-red-600';
 
 export const FieldLabel: React.FC<{ htmlFor: string; children: React.ReactNode }> = ({ htmlFor, children }) => (
   <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-medium leading-[18px] text-muted">{children}</label>

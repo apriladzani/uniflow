@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const scrypt = promisify(scryptCallback);
@@ -32,4 +32,31 @@ export function hashToken(token) {
 
 export function createOpaqueToken() {
   return randomBytes(32).toString('base64url');
+}
+
+// AES-256-GCM for secrets we must be able to read back (AI provider keys).
+// `context` is authenticated, so a row copied to another workspace or provider fails to decrypt.
+const secretKeyMaterial = () => String(process.env.AI_KEY_ENCRYPTION_SECRET || '').trim();
+
+export const canEncryptSecrets = () => secretKeyMaterial().length >= 32;
+
+function secretKey() {
+  if (!canEncryptSecrets()) throw new Error('AI_KEY_ENCRYPTION_SECRET must be set to at least 32 characters.');
+  return Buffer.from(hkdfSync('sha256', secretKeyMaterial(), 'uniflow', 'ai-provider-credentials', 32));
+}
+
+export function encryptSecret(value, context) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', secretKey(), iv);
+  cipher.setAAD(Buffer.from(context));
+  const body = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+  return Buffer.concat([Buffer.from([1]), iv, cipher.getAuthTag(), body]);
+}
+
+export function decryptSecret(payload, context) {
+  if (payload[0] !== 1) throw new Error('Unknown secret format.');
+  const decipher = createDecipheriv('aes-256-gcm', secretKey(), payload.subarray(1, 13));
+  decipher.setAAD(Buffer.from(context));
+  decipher.setAuthTag(payload.subarray(13, 29));
+  return Buffer.concat([decipher.update(payload.subarray(29)), decipher.final()]).toString('utf8');
 }

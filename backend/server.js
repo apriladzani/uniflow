@@ -7,6 +7,7 @@ import { contentRouter } from './routes/content.js';
 import { memberRouter } from './routes/members.js';
 import { mediaRouter } from './routes/media.js';
 import { aiAssistantRouter } from './routes/aiAssistant.js';
+import { aiProvidersRouter } from './routes/aiProviders.js';
 import { settingsRouter } from './routes/settings.js';
 import { profileRouter } from './routes/profile.js';
 import { adminRouter, brandingRouter } from './routes/admin.js';
@@ -76,6 +77,7 @@ app.use('/api/workspaces', contentRouter);
 app.use('/api/workspaces', memberRouter);
 app.use('/api/workspaces', mediaRouter);
 app.use('/api/workspaces', aiAssistantRouter);
+app.use('/api/workspaces', aiProvidersRouter);
 app.use('/api/workspaces', settingsRouter);
 app.use('/api', (_request, response) => response.status(404).json({ error: 'NOT_FOUND' }));
 

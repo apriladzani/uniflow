@@ -1,24 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Settings,
-  HardDrive,
-  Sparkles,
-  Shield,
-  Layers,
-  Share2,
-  Target,
-  RefreshCw,
-  Trash2,
-  Check,
-  Pencil,
-  X,
-  Lock,
-  ArrowUp,
-  ArrowDown,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { api } from '../../api/client';
-import { PlatformType } from '../../types/cms';
+import { AiProviderId, PlatformType } from '../../types/cms';
+import { PageHeader, Panel, Segmented, field, fieldLabel, linkButton, primaryButton, secondaryButton } from '../ui/Page';
+import { AiProvidersPanel } from './AiProvidersPanel';
 
 type SectionId = 'general' | 'pillars' | 'platforms' | 'targets' | 'permissions' | 'cdn' | 'ai';
 
@@ -33,27 +19,33 @@ interface RoleRow {
 const ALL_PLATFORMS: PlatformType[] = ['Instagram', 'TikTok', 'YouTube', 'LinkedIn', 'X (Twitter)'];
 
 const AI_MODELS: { id: string; label: string; note: string }[] = [
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: 'Best quality · $4 / $20 per 1M tokens' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: 'Balanced · $2 / $10 per 1M tokens' },
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', note: 'Fastest & cheapest · $0.10 / $0.50 per 1M tokens' },
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: 'Best quality. $4 in, $20 out per 1M tokens' },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: 'Balanced. $2 in, $10 out per 1M tokens' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', note: 'Fastest and cheapest. $0.10 in, $0.50 out per 1M tokens' },
+];
+
+const GEMINI_MODELS: { id: string; label: string; note?: string }[] = [
+  { id: 'gemini-helium', label: 'Gemini Helium', note: 'Recommended by Google for new projects' },
+  { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon' },
+  { id: 'gemini-4-neon', label: 'Gemini 4 Neon' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite' },
 ];
 
 const PERMISSION_LABELS: Record<string, { label: string; hint: string }> = {
   'content.read': { label: 'View content', hint: 'See plans, calendar, storyboards' },
-  'content.write': { label: 'Create & edit content', hint: 'Plans, scenes, tasks' },
-  'media.manage': { label: 'Manage media', hint: 'Upload and delete CDN files' },
-  'reviews.manage': { label: 'Editorial review', hint: 'Approve or request revisions' },
-  'publishing.manage': { label: 'Verify publication', hint: 'Mark content as published' },
-  'members.manage': { label: 'Manage team', hint: 'Invite members, set roles & targets' },
+  'content.write': { label: 'Create and edit content', hint: 'Plans, scenes, tasks' },
+  'media.manage': { label: 'Manage media', hint: 'Upload and delete files' },
+  'reviews.manage': { label: 'Review content', hint: 'Approve or ask for changes' },
+  'publishing.manage': { label: 'Publish content', hint: 'Mark content as published' },
+  'members.manage': { label: 'Manage team', hint: 'Invite members, set roles and targets' },
   'settings.manage': { label: 'Manage settings', hint: 'Everything on this page' },
   'workspace.manage': { label: 'Own workspace', hint: 'Owner only' },
 };
 
 const COMMON_TIMEZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'Asia/Singapore', 'Asia/Kuala_Lumpur', 'Asia/Tokyo', 'Europe/London', 'America/New_York', 'UTC'];
 
-const card = 'bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-4';
-const inputClass = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#F5C518]/50 disabled:bg-slate-50 disabled:text-slate-500';
-const primaryButton = 'flex items-center gap-1.5 px-4 py-2 bg-[#F5C518] hover:bg-[#E5B510] text-[#111827] font-bold rounded-lg shadow-xs disabled:opacity-50 disabled:cursor-not-allowed';
+const help = 'mt-1 text-[13px] text-muted';
+const iconButton = 'rounded-md p-2 text-muted transition-colors hover:bg-chip hover:text-ink disabled:opacity-30';
 
 function isValidTimezone(value: string) {
   try {
@@ -63,20 +55,6 @@ function isValidTimezone(value: string) {
     return false;
   }
 }
-
-const SectionHeader: React.FC<{ title: string; description: string }> = ({ title, description }) => (
-  <div>
-    <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-    <p className="text-xs text-slate-500">{description}</p>
-  </div>
-);
-
-const ReadOnlyNotice: React.FC = () => (
-  <div className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 max-w-xl">
-    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-    Your role can view these settings but not change them. Ask a workspace owner or manager.
-  </div>
-);
 
 export const SettingsView: React.FC = () => {
   const {
@@ -98,7 +76,9 @@ export const SettingsView: React.FC = () => {
   const [weeklyTarget, setWeeklyTarget] = useState(settings.defaultWeeklyTarget);
   const [applyToMembers, setApplyToMembers] = useState(false);
   // AI
+  const [aiProvider, setAiProvider] = useState<AiProviderId>(settings.aiProvider);
   const [aiModel, setAiModel] = useState(settings.aiModel);
+  const [geminiModel, setGeminiModel] = useState(settings.geminiModel);
   const [aiTone, setAiTone] = useState(settings.aiDefaultTone);
   // Roles
   const [roles, setRoles] = useState<RoleRow[]>([]);
@@ -116,7 +96,9 @@ export const SettingsView: React.FC = () => {
     setTimezone(settings.timezone);
     setProductionCycle(settings.productionCycle);
     setWeeklyTarget(settings.defaultWeeklyTarget);
+    setAiProvider(settings.aiProvider);
     setAiModel(settings.aiModel);
+    setGeminiModel(settings.geminiModel);
     setAiTone(settings.aiDefaultTone);
     setEditingPillar(null);
   }, [settings]);
@@ -169,7 +151,7 @@ export const SettingsView: React.FC = () => {
 
   const localTimePreview = useMemo(() => {
     if (!isValidTimezone(timezone)) return null;
-    return new Intl.DateTimeFormat('id-ID', { timeZone: timezone, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
+    return new Intl.DateTimeFormat('en-GB', { timeZone: timezone, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
   }, [timezone]);
 
   // ---- General ----
@@ -177,11 +159,11 @@ export const SettingsView: React.FC = () => {
   const handleSaveGeneral = async (e: React.FormEvent) => {
     e.preventDefault();
     if (orgName.trim().length < 2) {
-      showToast('error', 'Name too short', 'Organization name must be at least 2 characters.');
+      showToast('error', 'Name too short', 'The workspace name must be at least 2 characters.');
       return;
     }
     if (!isValidTimezone(timezone.trim())) {
-      showToast('error', 'Invalid timezone', 'Use an IANA timezone such as Asia/Jakarta.');
+      showToast('error', 'Invalid timezone', 'Use a name like Asia/Jakarta.');
       return;
     }
     await save({ organizationName: orgName.trim(), timezone: timezone.trim(), productionCycle: productionCycle.trim() });
@@ -196,7 +178,7 @@ export const SettingsView: React.FC = () => {
     const value = newPillar.trim();
     if (!value) return;
     if (pillarExists(value)) {
-      showToast('warning', 'Pillar already exists', 'This content pillar is already registered.');
+      showToast('warning', 'Pillar already exists', 'Choose a different name.');
       return;
     }
     if (await save({ contentPillars: [...settings.contentPillars, value] })) setNewPillar('');
@@ -226,7 +208,7 @@ export const SettingsView: React.FC = () => {
 
   const handleDeletePillar = async (pillar: string) => {
     if (settings.contentPillars.length <= 1) {
-      showToast('error', 'Deletion prevented', 'At least 1 content pillar must remain.');
+      showToast('error', 'Pillar not deleted', 'Keep at least 1 content pillar.');
       return;
     }
     if (!confirm(`Delete the "${pillar}" pillar? Existing content keeps its current pillar label.`)) return;
@@ -237,7 +219,7 @@ export const SettingsView: React.FC = () => {
   const handleTogglePlatform = (platform: PlatformType) => {
     const active = settings.platforms.includes(platform);
     if (active && settings.platforms.length <= 1) {
-      showToast('error', 'Cannot disable', 'At least 1 platform must stay active.');
+      showToast('error', 'Platform not removed', 'Keep at least 1 platform.');
       return;
     }
     const next = active ? settings.platforms.filter((p) => p !== platform) : [...settings.platforms, platform];
@@ -273,349 +255,198 @@ export const SettingsView: React.FC = () => {
   };
 
   // ---- AI ----
+  const aiDirty = aiProvider !== settings.aiProvider || aiModel !== settings.aiModel || geminiModel !== settings.geminiModel || aiTone.trim() !== settings.aiDefaultTone;
   const handleSaveAi = async (e: React.FormEvent) => {
     e.preventDefault();
-    await save({ aiModel, aiDefaultTone: aiTone.trim() });
+    await save({ aiProvider, aiModel, geminiModel, aiDefaultTone: aiTone.trim() });
   };
 
-  const sections = [
-    { id: 'general', label: 'General & Org', icon: Settings },
-    { id: 'pillars', label: 'Content Pillars', icon: Layers },
-    { id: 'platforms', label: 'Media Platforms', icon: Share2 },
-    { id: 'targets', label: 'Weekly Quotas', icon: Target },
-    { id: 'permissions', label: 'Roles & Permissions', icon: Shield },
-    { id: 'cdn', label: 'Kroombox CDN', icon: HardDrive },
-    { id: 'ai', label: 'AI Configuration', icon: Sparkles },
-  ] as const;
+  const sections: { value: SectionId; label: string }[] = [
+    { value: 'general', label: 'General' },
+    { value: 'pillars', label: 'Pillars' },
+    { value: 'platforms', label: 'Platforms' },
+    { value: 'targets', label: 'Weekly target' },
+    { value: 'permissions', label: 'Roles' },
+    { value: 'cdn', label: 'File storage' },
+    { value: 'ai', label: 'AI assistant' },
+  ];
 
   return (
-    <div className="space-y-4">
-      {/* Top Banner */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Workspace Settings</h2>
-            <p className="text-xs text-slate-500">
-              Settings are saved per workspace and apply to every member.{' '}
-              <button onClick={() => setActiveTab('profile')} className="font-semibold text-slate-800 underline underline-offset-2">
-                Edit your own profile
-              </button>
-            </p>
-          </div>
-          {(settingsLoading || saving) && (
-            <span className="flex items-center gap-1.5 text-xs text-slate-500">
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              {saving ? 'Saving…' : 'Loading…'}
-            </span>
-          )}
-        </div>
+    <div className="space-y-5">
+      <PageHeader title="Workspace settings" detail="These settings apply to everyone in this workspace.">
+        {(settingsLoading || saving) && <span role="status" className="text-[13px] text-muted">{saving ? 'Saving…' : 'Loading…'}</span>}
+        <button type="button" onClick={() => setActiveTab('profile')} className={linkButton}>Edit your profile</button>
+      </PageHeader>
 
-        {/* Section Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-4 mt-4 border-t border-slate-100 text-xs no-scrollbar">
-          {sections.map((sec) => {
-            const Icon = sec.icon;
-            const isActive = activeSection === sec.id;
-            return (
-              <button
-                key={sec.id}
-                onClick={() => setActiveSection(sec.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'bg-[#111827] text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[#F5C518]' : 'text-slate-400'}`} />
-                <span>{sec.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <Segmented<SectionId> label="Settings section" value={activeSection} options={sections} onChange={setActiveSection} />
 
-      {/* SECTION: GENERAL */}
+      {!canManage && activeSection !== 'cdn' && (
+        <p className="text-[13px] text-muted">You can view these settings but not change them. Ask a workspace owner or manager.</p>
+      )}
+
       {activeSection === 'general' && (
-        <div className={card}>
-          <SectionHeader title="General Organization Settings" description="Workspace name, timezone, and the current production cycle." />
-          {!canManage && <ReadOnlyNotice />}
-          <form onSubmit={handleSaveGeneral} className="space-y-4 text-xs max-w-xl">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Organization / Workspace Name</label>
-              <input
-                type="text"
-                value={orgName}
-                maxLength={160}
-                disabled={!canManage}
-                onChange={(e) => setOrgName(e.target.value)}
-                className={`${inputClass} font-semibold`}
-              />
-              <p className="text-[11px] text-slate-400 mt-1">Renames the workspace everywhere. The workspace URL stays the same.</p>
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Production Timezone</label>
-              <input
-                type="text"
-                list="settings-timezones"
-                value={timezone}
-                disabled={!canManage}
-                onChange={(e) => setTimezone(e.target.value)}
-                placeholder="Asia/Jakarta"
-                className={`${inputClass} font-mono`}
-              />
-              <datalist id="settings-timezones">
-                {COMMON_TIMEZONES.map((tz) => <option key={tz} value={tz} />)}
-              </datalist>
-              <p className={`text-[11px] mt-1 ${localTimePreview ? 'text-slate-400' : 'text-rose-600'}`}>
-                {localTimePreview ? `Local time now: ${localTimePreview}` : 'Not a valid timezone. Use a name like Asia/Jakarta.'}
-              </p>
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Academic Year / Production Cycle</label>
-              <input
-                type="text"
-                value={productionCycle}
-                maxLength={160}
-                disabled={!canManage}
-                onChange={(e) => setProductionCycle(e.target.value)}
-                placeholder="e.g., 2026/2027 Fall Semester"
-                className={inputClass}
-              />
-            </div>
-
-            {canManage && (
-              <button type="submit" disabled={!generalDirty || saving} className={primaryButton}>
-                <Check className="w-3.5 h-3.5" />
-                Save General Settings
-              </button>
-            )}
-          </form>
-
-          {canManage && (
-            <div className="pt-6 border-t border-slate-200">
-              <h4 className="text-xs font-bold text-rose-700 mb-1">Reset Settings to Default</h4>
-              <p className="text-xs text-slate-500 mb-3">
-                Restores timezone, pillars, platforms, weekly target, and AI configuration to their defaults.
-                The workspace name, content, members, and media are not touched.
-              </p>
-              <button
-                onClick={() => {
-                  if (confirm('Reset all workspace settings to their defaults?')) void resetSettings();
-                }}
-                className="flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg font-bold text-xs transition-colors"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Reset Settings</span>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* SECTION: PILLARS */}
-      {activeSection === 'pillars' && (
-        <div className={card}>
-          <SectionHeader
-            title="Content Pillar Taxonomy"
-            description="Pillars shown when creating content, on the calendar, and on the production board."
-          />
-          {!canManage && <ReadOnlyNotice />}
-
-          <div className="space-y-2 max-w-lg">
-            {settings.contentPillars.map((pillar, index) => (
-              <div key={pillar} className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-2 text-xs">
-                {editingPillar?.index === index ? (
-                  <form
-                    className="flex flex-1 items-center gap-1.5"
-                    onSubmit={(e) => { e.preventDefault(); void handleRenamePillar(); }}
-                  >
-                    <input
-                      autoFocus
-                      value={editingPillar.value}
-                      maxLength={120}
-                      onChange={(e) => setEditingPillar({ index, value: e.target.value })}
-                      onKeyDown={(e) => { if (e.key === 'Escape') setEditingPillar(null); }}
-                      className={`${inputClass} py-1`}
-                    />
-                    <button type="submit" className="p-1 text-emerald-600 hover:bg-emerald-50 rounded" aria-label="Save pillar name">
-                      <Check className="w-4 h-4" />
-                    </button>
-                    <button type="button" onClick={() => setEditingPillar(null)} className="p-1 text-slate-400 hover:bg-slate-100 rounded" aria-label="Cancel">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </form>
-                ) : (
-                  <>
-                    <span className="font-semibold text-slate-800">{pillar}</span>
-                    {canManage && (
-                      <div className="flex items-center gap-0.5">
-                        <button onClick={() => handleMovePillar(index, -1)} disabled={index === 0 || saving} className="p-1 text-slate-400 hover:text-slate-700 rounded disabled:opacity-30" aria-label="Move up">
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button onClick={() => handleMovePillar(index, 1)} disabled={index === settings.contentPillars.length - 1 || saving} className="p-1 text-slate-400 hover:text-slate-700 rounded disabled:opacity-30" aria-label="Move down">
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
-                        <button onClick={() => setEditingPillar({ index, value: pillar })} className="p-1 text-slate-400 hover:text-slate-700 rounded" aria-label="Rename">
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button onClick={() => void handleDeletePillar(pillar)} className="p-1 text-slate-400 hover:text-rose-600 rounded" aria-label="Delete">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
+        <>
+          <Panel title="General">
+            <form onSubmit={handleSaveGeneral} className="max-w-xl space-y-4 p-5">
+              <div>
+                <label htmlFor="settings-name" className={fieldLabel}>Workspace name</label>
+                <input id="settings-name" type="text" value={orgName} maxLength={160} disabled={!canManage} onChange={(e) => setOrgName(e.target.value)} className={field} />
+                <p className={help}>The workspace URL stays the same.</p>
               </div>
-            ))}
-          </div>
+              <div>
+                <label htmlFor="settings-timezone" className={fieldLabel}>Timezone</label>
+                <input id="settings-timezone" type="text" list="settings-timezones" value={timezone} disabled={!canManage} onChange={(e) => setTimezone(e.target.value)} placeholder="Asia/Jakarta" className={field} />
+                <datalist id="settings-timezones">
+                  {COMMON_TIMEZONES.map((tz) => <option key={tz} value={tz} />)}
+                </datalist>
+                <p className={localTimePreview ? help : 'mt-1 text-[13px] text-rose-600'}>
+                  {localTimePreview ? `Local time now: ${localTimePreview}` : 'Not a valid timezone. Use a name like Asia/Jakarta.'}
+                </p>
+              </div>
+              <div>
+                <label htmlFor="settings-cycle" className={fieldLabel}>Academic year or production cycle</label>
+                <input id="settings-cycle" type="text" value={productionCycle} maxLength={160} disabled={!canManage} onChange={(e) => setProductionCycle(e.target.value)} placeholder="2026/2027 Fall Semester" className={field} />
+              </div>
+              {canManage && <button type="submit" disabled={!generalDirty || saving} className={primaryButton}>Save changes</button>}
+            </form>
+          </Panel>
 
           {canManage && (
-            <form onSubmit={handleAddPillar} className="flex gap-2 max-w-lg text-xs pt-2">
-              <input
-                type="text"
-                value={newPillar}
-                maxLength={120}
-                onChange={(e) => setNewPillar(e.target.value)}
-                placeholder="New pillar label (e.g., International Exchanges)..."
-                className={`${inputClass} flex-1`}
-              />
-              <button type="submit" disabled={!newPillar.trim() || saving} className={primaryButton}>
-                + Add Pillar
-              </button>
-            </form>
-          )}
-        </div>
-      )}
-
-      {/* SECTION: PLATFORMS */}
-      {activeSection === 'platforms' && (
-        <div className={card}>
-          <SectionHeader
-            title="Social Media Channels"
-            description="Active platforms appear as choices when creating content and in the AI Assistant export."
-          />
-          {!canManage && <ReadOnlyNotice />}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl text-xs">
-            {ALL_PLATFORMS.map((platform) => {
-              const active = settings.platforms.includes(platform);
-              return (
+            <Panel title="Reset settings">
+              <div className="max-w-xl space-y-3 p-5 pt-1">
+                <p className="text-sm text-muted">Sets the timezone, pillars, platforms, weekly target and AI settings back to their defaults. The workspace name, content, members and media stay as they are.</p>
                 <button
-                  key={platform}
                   type="button"
-                  disabled={!canManage || saving}
-                  onClick={() => handleTogglePlatform(platform)}
-                  className={`p-3 border rounded-xl flex items-center justify-between text-left transition-colors disabled:cursor-default ${
-                    active ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200'
-                  }`}
+                  onClick={() => {
+                    if (confirm('Reset all workspace settings to their defaults?')) void resetSettings();
+                  }}
+                  className={`${secondaryButton} text-rose-700`}
                 >
-                  <div>
-                    <span className="font-bold text-slate-900 block">{platform}</span>
-                    <span className={`text-[11px] font-medium ${active ? 'text-emerald-700' : 'text-slate-400'}`}>
-                      {active ? 'Active in content workflows' : 'Disabled'}
-                    </span>
-                  </div>
-                  <span className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${active ? 'bg-emerald-500' : 'bg-slate-300'}`}>
-                    <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${active ? 'left-[18px]' : 'left-0.5'}`} />
-                  </span>
+                  Reset settings
                 </button>
-              );
-            })}
-          </div>
-          <p className="text-[11px] text-slate-400">Disabling a platform does not change existing content that already uses it.</p>
-        </div>
+              </div>
+            </Panel>
+          )}
+        </>
       )}
 
-      {/* SECTION: TARGETS */}
-      {activeSection === 'targets' && (
-        <div className={card}>
-          <SectionHeader title="Weekly Quota & Content Debt Policy" description="Default number of published credits each member owes per week." />
-          {!canManage && <ReadOnlyNotice />}
-          <form onSubmit={handleSaveTargets} className="max-w-xl space-y-4 text-xs">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Default weekly target (credits per member)</label>
-              <input
-                type="number"
-                min={1}
-                max={10}
-                step={0.5}
-                value={weeklyTarget}
-                disabled={!canManage}
-                onChange={(e) => setWeeklyTarget(Number(e.target.value))}
-                className={`${inputClass} w-32`}
-              />
-              <p className="text-[11px] text-slate-400 mt-1">Used for newly added members. Between 1 and 10, in steps of 0.5.</p>
-            </div>
-
+      {activeSection === 'pillars' && (
+        <Panel title="Content pillars">
+          <div className="max-w-xl p-5 pt-0">
+            <p className="text-[13px] text-muted">The topics you can choose when you create content.</p>
+            <ul className="mt-3 divide-y divide-line border-y border-line">
+              {settings.contentPillars.map((pillar, index) => (
+                <li key={pillar} className="flex min-h-12 items-center justify-between gap-2 py-1.5">
+                  {editingPillar?.index === index ? (
+                    <form className="flex flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); void handleRenamePillar(); }}>
+                      <input
+                        autoFocus
+                        aria-label="Pillar name"
+                        value={editingPillar.value}
+                        maxLength={120}
+                        onChange={(e) => setEditingPillar({ index, value: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Escape') setEditingPillar(null); }}
+                        className={field}
+                      />
+                      <button type="submit" className={primaryButton}>Save</button>
+                      <button type="button" onClick={() => setEditingPillar(null)} className={secondaryButton}>Cancel</button>
+                    </form>
+                  ) : (
+                    <>
+                      <span className="min-w-0 break-words text-sm text-ink">{pillar}</span>
+                      {canManage && (
+                        <div className="flex shrink-0 items-center">
+                          <button type="button" onClick={() => handleMovePillar(index, -1)} disabled={index === 0 || saving} className={iconButton} aria-label={`Move ${pillar} up`}><ArrowUp className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => handleMovePillar(index, 1)} disabled={index === settings.contentPillars.length - 1 || saving} className={iconButton} aria-label={`Move ${pillar} down`}><ArrowDown className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => setEditingPillar({ index, value: pillar })} className={iconButton} aria-label={`Rename ${pillar}`}><Pencil className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => void handleDeletePillar(pillar)} className={iconButton} aria-label={`Delete ${pillar}`}><Trash2 className="h-4 w-4" /></button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
             {canManage && (
-              <label className="flex items-start gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
-                <input type="checkbox" checked={applyToMembers} onChange={(e) => setApplyToMembers(e.target.checked)} className="mt-0.5 accent-[#F5C518]" />
+              <form onSubmit={handleAddPillar} className="mt-4">
+                <label htmlFor="settings-new-pillar" className={fieldLabel}>New pillar</label>
+                <div className="flex gap-2">
+                  <input id="settings-new-pillar" type="text" value={newPillar} maxLength={120} onChange={(e) => setNewPillar(e.target.value)} className={field} />
+                  <button type="submit" disabled={!newPillar.trim() || saving} className={`${primaryButton} shrink-0`}>Add pillar</button>
+                </div>
+              </form>
+            )}
+          </div>
+        </Panel>
+      )}
+
+      {activeSection === 'platforms' && (
+        <Panel title="Platforms">
+          <div className="max-w-xl p-5 pt-0">
+            <p className="text-[13px] text-muted">The platforms you can choose when you create content. Content you already made keeps its platform.</p>
+            <div className="mt-3 divide-y divide-line border-y border-line">
+              {ALL_PLATFORMS.map((platform) => (
+                <label key={platform} className="flex min-h-12 items-center gap-3 text-sm text-ink">
+                  <input type="checkbox" checked={settings.platforms.includes(platform)} disabled={!canManage || saving} onChange={() => handleTogglePlatform(platform)} className="h-4 w-4 accent-primary" />
+                  {platform}
+                </label>
+              ))}
+            </div>
+          </div>
+        </Panel>
+      )}
+
+      {activeSection === 'targets' && (
+        <Panel title="Weekly target">
+          <form onSubmit={handleSaveTargets} className="max-w-xl space-y-4 p-5 pt-1">
+            <p className="text-sm text-muted">Each person earns 1 credit for every published piece they worked on. Credits missing at the end of a week become debt and carry over until they are made up.</p>
+            <div>
+              <label htmlFor="settings-target" className={fieldLabel}>Credits per person, per week</label>
+              <input id="settings-target" type="number" min={1} max={10} step={0.5} value={weeklyTarget} disabled={!canManage} onChange={(e) => setWeeklyTarget(Number(e.target.value))} className={`${field} max-w-32`} />
+              <p className={help}>New members start with this target. Choose 1 to 10, in steps of 0.5.</p>
+            </div>
+            {canManage && (
+              <label className="flex cursor-pointer items-start gap-3 text-sm text-ink">
+                <input type="checkbox" checked={applyToMembers} onChange={(e) => setApplyToMembers(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />
                 <span>
-                  <span className="font-semibold text-slate-800 block">Also apply to all current active members</span>
-                  <span className="text-slate-500">Overwrites each member's individual target. You can still adjust individuals on the Team page.</span>
+                  Use this target for all active members too
+                  <span className="block text-[13px] text-muted">This replaces their own targets. You can change one person's target on the Team page.</span>
                 </span>
               </label>
             )}
-
-            <div className="p-4 bg-amber-50/60 border border-amber-200 rounded-xl space-y-2 text-slate-800">
-              <span className="font-bold text-amber-900 block">Current credit policy</span>
-              <p>• Standard individual baseline: <strong>{settings.defaultWeeklyTarget} published credits</strong> per week.</p>
-              <p>• Unfulfilled deficits convert to content debt and roll over to the following weeks until settled.</p>
-            </div>
-
             {canManage && (
-              <button
-                type="submit"
-                disabled={saving || (weeklyTarget === settings.defaultWeeklyTarget && !applyToMembers)}
-                className={primaryButton}
-              >
-                <Check className="w-3.5 h-3.5" />
-                Save Weekly Target
-              </button>
+              <button type="submit" disabled={saving || (weeklyTarget === settings.defaultWeeklyTarget && !applyToMembers)} className={primaryButton}>Save target</button>
             )}
           </form>
-        </div>
+        </Panel>
       )}
 
-      {/* SECTION: PERMISSIONS */}
       {activeSection === 'permissions' && (
-        <div className={card}>
-          <div className="flex items-start justify-between gap-3">
-            <SectionHeader
-              title="Role & Permission Matrix"
-              description="What each role in this workspace is allowed to do. Changes apply immediately."
-            />
-            <button onClick={() => void loadRoles()} className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg" aria-label="Reload roles">
-              <RefreshCw className={`w-4 h-4 ${rolesLoading ? 'animate-spin' : ''}`} />
-            </button>
-          </div>
-          {!canManage && <ReadOnlyNotice />}
-
+        <Panel title="Roles and permissions" action={<button type="button" onClick={() => void loadRoles()} disabled={rolesLoading} className={linkButton}>{rolesLoading ? 'Loading…' : 'Reload'}</button>}>
+          <p className="px-5 text-[13px] text-muted">Changes save right away. You can't change the Owner role or your own role. Removing “View content” removes every permission from that role.</p>
           {rolesLoading && !roles.length ? (
-            <p className="text-xs text-slate-500">Loading roles…</p>
+            <p className="p-5 text-sm text-muted">Loading roles…</p>
           ) : (
-            <div className="border border-slate-200 rounded-xl overflow-x-auto text-xs">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
-                    <th className="py-2.5 px-3">Capability</th>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="border-y border-line text-[13px] text-muted">
+                  <tr>
+                    <th scope="col" className="px-5 py-2.5 font-medium">Permission</th>
                     {roles.map((role) => (
-                      <th key={role.id} className="py-2.5 px-3 text-center whitespace-nowrap">
-                        {role.name}
-                        {role.id === currentRoleId && <span className="block font-medium normal-case text-[#B8860B]">your role</span>}
+                      <th key={role.id} scope="col" className="whitespace-nowrap px-3 py-2.5 text-center font-medium">
+                        {role.name}{role.id === currentRoleId && ' (you)'}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {permissionKeys.map((permission) => (
                     <tr key={permission}>
-                      <td className="py-2.5 px-3">
-                        <span className="font-semibold text-slate-800 block">{PERMISSION_LABELS[permission]?.label || permission}</span>
-                        <span className="text-[11px] text-slate-400">{PERMISSION_LABELS[permission]?.hint}</span>
-                      </td>
+                      <th scope="row" className="px-5 py-2.5 font-normal">
+                        <span className="block text-ink">{PERMISSION_LABELS[permission]?.label || permission}</span>
+                        <span className="text-[13px] text-muted">{PERMISSION_LABELS[permission]?.hint}</span>
+                      </th>
                       {roles.map((role) => {
-                        const granted = role.permissions.includes(permission);
                         const locked = !canManage || role.locked || role.id === currentRoleId || permission === 'workspace.manage';
                         const lockReason = role.locked
                           ? 'The Owner role always has full access.'
@@ -625,14 +456,15 @@ export const SettingsView: React.FC = () => {
                               ? 'Only the Owner role can own the workspace.'
                               : undefined;
                         return (
-                          <td key={role.id} className="py-2.5 px-3 text-center">
+                          <td key={role.id} className="px-3 py-2.5 text-center">
                             <input
                               type="checkbox"
-                              checked={granted}
+                              aria-label={`${role.name}: ${PERMISSION_LABELS[permission]?.label || permission}`}
+                              checked={role.permissions.includes(permission)}
                               disabled={locked || savingRoleId === role.id}
                               title={lockReason}
                               onChange={() => void handleTogglePermission(role, permission)}
-                              className="h-4 w-4 accent-[#F5C518] disabled:opacity-50"
+                              className="h-4 w-4 accent-primary disabled:opacity-50"
                             />
                           </td>
                         );
@@ -643,127 +475,62 @@ export const SettingsView: React.FC = () => {
               </table>
             </div>
           )}
-          <p className="text-[11px] text-slate-400">
-            The Owner role and your own role are locked to prevent accidental lock-outs. Removing “View content” removes every permission from that role.
-          </p>
-        </div>
+        </Panel>
       )}
 
-      {/* SECTION: KROOMBOX CDN */}
       {activeSection === 'cdn' && (
-        <div className={card}>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 text-[#F5C518] flex items-center justify-center font-bold">
-              <HardDrive className="w-5 h-5" />
+        <Panel title="File storage">
+          <div className="max-w-xl space-y-4 p-5 pt-1">
+            <p className="text-sm text-muted">Media files for this workspace are stored on Kroombox.</p>
+            <div>
+              <p className="text-[13px] font-medium text-ink">Workspace folder</p>
+              <p className="break-words text-sm text-muted">{cdnLoading ? 'Checking…' : cdnFolder ? cdnFolder.name : 'No folder connected yet.'}</p>
             </div>
-            <SectionHeader title="Kroombox CDN Integration" description="Where this workspace stores its media files." />
+            <button type="button" onClick={() => setActiveTab('media')} className={secondaryButton}>
+              {cdnFolder ? 'Open media library' : 'Connect a folder'}
+            </button>
           </div>
-
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3 text-xs max-w-xl">
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">CDN API</span>
-              <span className="font-mono text-slate-800">https://api-cdn.kroombox.com</span>
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">Workspace Root Folder</span>
-              {cdnLoading ? (
-                <span className="text-slate-500">Checking…</span>
-              ) : cdnFolder ? (
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="font-semibold text-slate-800">{cdnFolder.name}</span>
-                  <span className="font-mono text-[11px] text-slate-400">({cdnFolder.id})</span>
-                </span>
-              ) : (
-                <span className="flex items-center gap-1.5 text-amber-700">
-                  <span className="w-2 h-2 rounded-full bg-amber-500" />
-                  Not connected yet
-                </span>
-              )}
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">Credentials</span>
-              <span className="text-slate-600">Stored on the server in <span className="font-mono">backend/.env</span>, never sent to the browser.</span>
-            </div>
-          </div>
-
-          <button
-            onClick={() => setActiveTab('media')}
-            className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold text-xs"
-          >
-            <HardDrive className="w-3.5 h-3.5" />
-            {cdnFolder ? 'Open Media Library' : 'Connect a folder in Media Library'}
-          </button>
-        </div>
+        </Panel>
       )}
 
-      {/* SECTION: AI CONFIGURATION */}
       {activeSection === 'ai' && (
-        <div className={card}>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#F5C518] text-[#111827] flex items-center justify-center font-bold">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <SectionHeader title="AI Assistant Configuration" description="Model and default voice used by the AI Assistant in this workspace." />
-          </div>
-          {!canManage && <ReadOnlyNotice />}
-
-          <form onSubmit={handleSaveAi} className="space-y-4 text-xs max-w-xl">
-            <div className="space-y-2">
-              <span className="block font-semibold text-slate-700">Claude model</span>
-              {AI_MODELS.map((model) => (
-                <label
-                  key={model.id}
-                  className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer ${
-                    aiModel === model.id ? 'border-[#F5C518] bg-amber-50/50' : 'border-slate-200 bg-slate-50'
-                  } ${!canManage ? 'cursor-default' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="ai-model"
-                    checked={aiModel === model.id}
-                    disabled={!canManage}
-                    onChange={() => setAiModel(model.id)}
-                    className="mt-0.5 accent-[#F5C518]"
-                  />
-                  <span>
-                    <span className="font-semibold text-slate-900 block">{model.label}</span>
-                    <span className="text-slate-500">{model.note}</span>
-                  </span>
-                </label>
+        <>
+          <AiProvidersPanel settings={settings} />
+          <Panel title="AI assistant">
+            <form onSubmit={handleSaveAi} className="max-w-xl space-y-4 p-5 pt-1">
+              <div>
+                <label htmlFor="settings-ai-provider" className={fieldLabel}>Default AI provider</label>
+                <select id="settings-ai-provider" value={aiProvider} disabled={!canManage} onChange={(e) => setAiProvider(e.target.value as AiProviderId)} className={field}>
+                  <option value="claude">Claude</option>
+                  <option value="gemini">Google Gemini</option>
+                </select>
+                <p className={help}>Used by the AI assistant page unless someone picks the other provider there.</p>
+              </div>
+              {([
+                { legend: 'Claude model', name: 'ai-model', models: AI_MODELS, value: aiModel, onChange: setAiModel },
+                { legend: 'Google Gemini model', name: 'gemini-model', models: GEMINI_MODELS, value: geminiModel, onChange: setGeminiModel },
+              ]).map((group) => (
+                <fieldset key={group.name}>
+                  <legend className={fieldLabel}>{group.legend}</legend>
+                  <div className="divide-y divide-line border-y border-line">
+                    {group.models.map((model) => (
+                      <label key={model.id} className="flex items-start gap-3 py-2.5 text-sm text-ink">
+                        <input type="radio" name={group.name} checked={group.value === model.id} disabled={!canManage} onChange={() => group.onChange(model.id)} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />
+                        <span>{model.label}{model.note && <span className="block text-[13px] text-muted">{model.note}</span>}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
               ))}
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Default tone of voice</label>
-              <input
-                type="text"
-                value={aiTone}
-                maxLength={60}
-                disabled={!canManage}
-                onChange={(e) => setAiTone(e.target.value)}
-                placeholder="e.g., Casual, student friendly"
-                className={inputClass}
-              />
-              <p className="text-[11px] text-slate-400 mt-1">Used when the Tone field in the AI Assistant is left empty.</p>
-            </div>
-
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-600">
-              Each person enters their own Claude API key on the AI Assistant page. Keys are kept in that person's browser and are not stored here.
-            </div>
-
-            {canManage && (
-              <button
-                type="submit"
-                disabled={saving || (aiModel === settings.aiModel && aiTone.trim() === settings.aiDefaultTone)}
-                className={primaryButton}
-              >
-                <Check className="w-3.5 h-3.5" />
-                Save AI Configuration
-              </button>
-            )}
-          </form>
-        </div>
+              <div>
+                <label htmlFor="settings-tone" className={fieldLabel}>Default tone</label>
+                <input id="settings-tone" type="text" value={aiTone} maxLength={60} disabled={!canManage} onChange={(e) => setAiTone(e.target.value)} placeholder="Casual, student friendly" className={field} />
+                <p className={help}>Used when the tone field on the AI assistant page is empty.</p>
+              </div>
+              {canManage && <button type="submit" disabled={saving || !aiDirty} className={primaryButton}>Save changes</button>}
+            </form>
+          </Panel>
+        </>
       )}
     </div>
   );

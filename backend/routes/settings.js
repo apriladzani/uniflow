@@ -7,6 +7,8 @@ settingsRouter.use(authenticateSession);
 
 export const PLATFORM_OPTIONS = ['Instagram', 'TikTok', 'YouTube', 'LinkedIn', 'X (Twitter)'];
 export const AI_MODEL_OPTIONS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
+export const GEMINI_MODEL_OPTIONS = ['gemini-helium', 'gemini-4-carbon', 'gemini-4-neon', 'gemini-3.5-flash-lite'];
+export const AI_PROVIDER_OPTIONS = ['claude', 'gemini'];
 // Permissions shown in the Roles & Permissions matrix, in display order.
 const MANAGED_PERMISSIONS = ['content.read', 'content.write', 'media.manage', 'reviews.manage', 'publishing.manage', 'members.manage', 'settings.manage', 'workspace.manage'];
 
@@ -17,6 +19,8 @@ const DEFAULT_SETTINGS = {
   contentPillars: ['Campus Education', 'Scholarship Hub', 'Career & Internship Tips', 'Culture & Entertainment', 'Campus Events & Highlights', 'Research & Student Opinion'],
   platforms: [...PLATFORM_OPTIONS],
   aiModel: process.env.AI_ASSISTANT_MODEL && AI_MODEL_OPTIONS.includes(process.env.AI_ASSISTANT_MODEL) ? process.env.AI_ASSISTANT_MODEL : 'claude-opus-5-5',
+  aiProvider: 'claude',
+  geminiModel: 'gemini-helium',
   aiDefaultTone: 'Casual, student friendly',
 };
 
@@ -67,6 +71,14 @@ const validators = {
     if (!AI_MODEL_OPTIONS.includes(value)) throw validationError('Unknown AI model.');
     return value;
   },
+  aiProvider: (value) => {
+    if (!AI_PROVIDER_OPTIONS.includes(value)) throw validationError('Unknown AI provider.');
+    return value;
+  },
+  geminiModel: (value) => {
+    if (!GEMINI_MODEL_OPTIONS.includes(value)) throw validationError('Unknown Gemini model.');
+    return value;
+  },
   aiDefaultTone: (value) => cleanText(value, 'Default tone', 60, { allowEmpty: true }),
 };
 
@@ -81,7 +93,7 @@ export async function getWorkspaceSettings(workspaceId, connection = pool) {
   return settings;
 }
 
-async function hasPermission(workspaceId, roleId, permissionKey) {
+export async function hasPermission(workspaceId, roleId, permissionKey) {
   const [rows] = await pool.execute('SELECT 1 FROM role_permissions WHERE workspace_id=? AND role_id=? AND permission_key=? LIMIT 1', [workspaceId, roleId, permissionKey]);
   return rows.length > 0;
 }
@@ -91,7 +103,7 @@ async function loadSettingsPayload(workspaceId, roleId) {
   const settings = await getWorkspaceSettings(workspaceId);
   return {
     settings: { organizationName: workspace?.name || '', ...settings },
-    options: { platforms: PLATFORM_OPTIONS, aiModels: AI_MODEL_OPTIONS },
+    options: { platforms: PLATFORM_OPTIONS, aiModels: AI_MODEL_OPTIONS, geminiModels: GEMINI_MODEL_OPTIONS, aiProviders: AI_PROVIDER_OPTIONS },
     canManage: await hasPermission(workspaceId, roleId, 'settings.manage'),
   };
 }

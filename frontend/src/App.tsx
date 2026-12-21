@@ -1,5 +1,6 @@
+import { PageHeader, Panel, primaryButton, secondaryButton } from './components/ui/Page';
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, AtSign, Building2, Check, ChevronRight, Clapperboard, Eye, EyeOff, Film, Lock, LogOut, LoaderCircle, Mail, Moon, Plus, Sparkles, Sun, User, Users, Video } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AtSign, Check, Clapperboard, Eye, EyeOff, Lock, LoaderCircle, Mail, Moon, Sun, User } from 'lucide-react';
 import { CMSProvider, useCMS } from './context/CMSContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
@@ -28,9 +29,6 @@ import { ContentItem } from './types/cms';
 import { ApiError } from './api/client';
 import { api } from './api/client';
 import podcastStudioImage from './assets/images/media_podcast_studio_1792208216460.jpg';
-import campusBrollImage from './assets/images/media_campus_broll_1792208216578.jpg';
-import creativeLeadAvatar from './assets/images/avatar_creative_lead_1792208214781.jpg';
-import videoEditorAvatar from './assets/images/avatar_video_editor_1792208215155.jpg';
 
 const AuthScreen: React.FC = () => {
   const { login, register, loginWithGoogle } = useCMS();
@@ -184,45 +182,22 @@ const AuthScreen: React.FC = () => {
           </div>
         </div>
 
-        <div className="auth-collage" aria-hidden="true">
-          <div className="auth-ring auth-ring-inner"><span /></div>
-          <div className="auth-ring auth-ring-outer"><span /></div>
-          <div className="auth-campus auth-anim auth-scale-in" style={at(300)}>
-            <div className="auth-campus-photo"><img src={campusBrollImage} alt="" /></div>
-            <div className="auth-campus-pill"><span className="auth-dot auth-dot-yellow" /> {t.onLocation} <span className="auth-campus-sep">·</span> 04:32</div>
-          </div>
-          <div className="auth-chip auth-chip-shoot">
-            <div className="auth-chip-icon"><Video /></div>
-            <div className="auth-chip-text"><div className="auth-chip-title">{t.shootDay}</div><div className="auth-chip-sub">{t.shootDaySub}</div></div>
-            <span className="auth-dot auth-dot-green" />
-          </div>
-          <div className="auth-chip auth-chip-team">
-            <div className="auth-avatars"><img src={creativeLeadAvatar} alt="" /><img src={videoEditorAvatar} alt="" /><span>+4</span></div>
-            <div className="auth-chip-text"><div className="auth-chip-title">{t.madeTogether}</div><div className="auth-chip-sub">{t.madeTogetherSub}</div></div>
-            <Users className="auth-chip-trail" />
-          </div>
-          <div className="auth-film"><Film /></div>
-        </div>
-
         <div className="auth-pitch">
-          <div className="auth-eyebrow auth-anim auth-fade" style={at(700)}><span /> {t.eyebrow}</div>
           <h1 className="auth-headline">
-            <span className="auth-line"><span className="auth-anim auth-wipe" style={at(800)}>{t.headline1}</span></span>
-            <span className="auth-line"><span className="auth-anim auth-wipe auth-headline-accent" style={at(900)}>{t.headline2}</span></span>
+            <span className="auth-line"><span className="auth-anim auth-wipe" style={at(300)}>{t.headline1}</span></span>
+            <span className="auth-line"><span className="auth-anim auth-wipe auth-headline-accent" style={at(400)}>{t.headline2}</span></span>
           </h1>
-          <p className="auth-subline auth-anim auth-fade-up" style={at(1050)}>{t.subline}</p>
+          <p className="auth-subline auth-anim auth-fade-up" style={at(550)}>{t.subline}</p>
         </div>
 
-        <div className="auth-footer auth-anim auth-fade" style={at(1150)}>
-          <span>© 2025 Uni Inside Media</span>
-          <span className="auth-footer-right"><span className="auth-dot auth-dot-yellow" /> {t.footer}</span>
+        <div className="auth-footer auth-anim auth-fade" style={at(650)}>
+          <span>© 2026 Uni Inside Media</span>
         </div>
       </section>
 
       <section className={`auth-card auth-anim auth-card-in${mode === 'signup' && !forgotPassword ? ' is-signup' : ''}`} style={at(150)} aria-label={mode === 'signin' ? t.signInLabel : t.signUpLabel}>
         <div className="auth-form">
           <div className="auth-card-head auth-anim auth-rise" style={rise(0)}>
-            <span className="auth-card-eyebrow"><span className="auth-dot auth-dot-green" /> {t.memberAccess}</span>
             <div className="auth-prefs">
               <button type="button" className="auth-lang" onClick={() => setLang(lang === 'en' ? 'id' : 'en')} aria-label={`${t.languageLabel}: ${lang === 'en' ? 'English' : 'Bahasa Indonesia'}. ${t.switchLanguage}`}>
                 <LanguageFlag lang={lang} className="auth-lang-flag" />
@@ -374,14 +349,13 @@ const WorkspaceSelectionScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] p-4 lg:p-6">
+    <div className="min-h-screen bg-canvas p-4 lg:p-6">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">UniFlow</div>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">{workspaces.length ? 'All workspaces' : 'Create or join a workspace'}</h1>
+            <h1 className="text-2xl font-bold text-slate-900">{workspaces.length ? 'All workspaces' : 'Create or join a workspace'}</h1>
           </div>
-          <button type="button" onClick={logout} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"><LogOut className="h-4 w-4" />Log out</button>
+          <button type="button" onClick={logout} className="rounded-lg border border-line bg-surface px-3.5 py-2 text-[13px] font-semibold text-ink transition-colors hover:bg-chip">Log out</button>
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -390,27 +364,26 @@ const WorkspaceSelectionScreen: React.FC = () => {
               key={workspace.id}
               type="button"
               onClick={() => selectWorkspace(workspace.id)}
-              className="group flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+              className="flex h-full flex-col rounded-xl bg-surface shadow-card p-5 text-left transition-colors hover:border-subtle"
             >
               <div className="mb-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl text-sm font-bold text-slate-900" style={{ backgroundColor: workspace.accent }}>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-lg text-sm font-bold text-on-primary" style={{ backgroundColor: workspace.accent }}>
                     {workspace.name.slice(0, 2).toUpperCase()}
                   </div>
                   <div>
-                    <div className="text-lg font-bold text-slate-900">{workspace.name}</div>
+                    <div className="text-base font-semibold text-ink">{workspace.name}</div>
                     <div className="text-xs text-slate-500">{workspace.status}</div>
                   </div>
                 </div>
-                <ChevronRight className="h-5 w-5 text-slate-400 transition group-hover:text-slate-700" />
               </div>
 
-              <p className="mb-3 flex-1 text-xs leading-5 text-slate-600">{workspace.description}</p>
+              <p className="mb-4 flex-1 text-[13px] leading-5 text-muted">{workspace.description}</p>
 
-              <div className="grid gap-2 border-t border-slate-200 pt-4 text-xs text-slate-600">
+              <div className="grid gap-1.5 text-[13px] text-muted">
                 <div className="flex items-center justify-between">
                   <span>Your role</span>
-                  <span className="rounded-full bg-slate-100 px-2 py-1 font-semibold text-slate-700">{workspace.role}</span>
+                  <span className="font-semibold text-slate-800">{workspace.role}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span>Members</span>
@@ -427,22 +400,17 @@ const WorkspaceSelectionScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
-            className="flex min-h-[150px] items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center text-slate-600 transition hover:border-[#F5C518] hover:bg-amber-50 hover:text-slate-900"
+            className="flex min-h-[150px] items-center justify-center rounded-xl border border-dashed border-subtle p-5 text-sm font-semibold text-ink transition-colors hover:bg-chip"
           >
-            <div>
-              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-slate-700 shadow-sm">
-                <Plus className="h-5 w-5" />
-              </div>
-              <div className="text-sm font-semibold">Create new workspace</div>
-            </div>
+            Create workspace
           </button>
 
           {workspaces.length === 0 && (
-            <form onSubmit={handleJoin} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <form onSubmit={handleJoin} className="rounded-xl bg-surface shadow-card p-5">
               <div className="mb-1 text-sm font-semibold text-slate-900">Join a workspace</div>
-              <p className="mb-4 text-xs leading-5 text-slate-500">Enter an invite code from your team to join their workspace.</p>
-              <input value={inviteCode} onChange={(event) => { setInviteCode(event.target.value); setJoinError(''); }} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none transition focus:border-[#F5C518] focus:bg-white focus:ring-2 focus:ring-[#F5C518]/20" placeholder="Workspace invite code" aria-label="Workspace invite code" />
-              {joinError && <p role="alert" className="mt-2 text-[11px] text-rose-600">{joinError}</p>}
+              <p className="mb-4 text-[13px] leading-5 text-muted">Enter an invite code from your team to join their workspace.</p>
+              <input value={inviteCode} onChange={(event) => { setInviteCode(event.target.value); setJoinError(''); }} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20" placeholder="Workspace invite code" aria-label="Workspace invite code" />
+              {joinError && <p role="alert" className="mt-2 text-[13px] text-rose-700">{joinError}</p>}
               <button type="submit" disabled={workspaceLoading} className="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">{workspaceLoading ? 'Joining…' : 'Join workspace'}</button>
             </form>
           )}
@@ -450,14 +418,13 @@ const WorkspaceSelectionScreen: React.FC = () => {
       </div>
 
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-lg rounded-xl bg-surface shadow-card p-5 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">New workspace</div>
-                <h2 className="mt-2 text-2xl font-bold text-slate-900">Create workspace</h2>
+                <h2 className="text-lg font-semibold text-slate-900">Create workspace</h2>
               </div>
-              <button type="button" onClick={() => setIsCreateOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+              <button type="button" aria-label="Close" onClick={() => setIsCreateOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
                 ✕
               </button>
             </div>
@@ -468,7 +435,7 @@ const WorkspaceSelectionScreen: React.FC = () => {
                 <input
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-[#F5C518] focus:bg-white focus:ring-2 focus:ring-[#F5C518]/20"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20"
                   placeholder="Example: UniInside Academy"
                 />
               </div>
@@ -479,17 +446,17 @@ const WorkspaceSelectionScreen: React.FC = () => {
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
                   rows={3}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-[#F5C518] focus:bg-white focus:ring-2 focus:ring-[#F5C518]/20"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20"
                   placeholder="Describe the focus of this workspace"
                 />
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">Initial role</label>
+                <label className="mb-2 block text-sm font-medium text-slate-700">Your role</label>
                 <select
                   value={role}
                   onChange={(event) => setRole(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-[#F5C518] focus:bg-white focus:ring-2 focus:ring-[#F5C518]/20"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20"
                 >
                   <option value="Owner">Owner</option>
                   <option value="Workspace Manager">Workspace Manager</option>
@@ -500,7 +467,7 @@ const WorkspaceSelectionScreen: React.FC = () => {
 
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setIsCreateOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700">Cancel</button>
-                <button type="submit" className="rounded-xl bg-[#F5C518] px-4 py-2.5 text-sm font-semibold text-[#111827] hover:bg-[#E5B510]">Create workspace</button>
+                <button type="submit" className="rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-on-action hover:bg-action-hover">Create workspace</button>
               </div>
             </form>
           </div>
@@ -527,104 +494,56 @@ const WorkspaceManagementPage: React.FC = () => {
     setIsCreateOpen(false);
   };
 
+  const members = currentWorkspace?.members ?? [];
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Workspace</div>
-          <h2 className="mt-2 text-3xl font-bold text-slate-900">Manage workspace</h2>
-        </div>
-        <button
-          type="button"
-          onClick={() => setIsCreateOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#F5C518] px-4 py-2.5 text-sm font-semibold text-[#111827] transition hover:bg-[#E5B510]"
-        >
-          <Plus className="h-4 w-4" />
-          Create workspace
-        </button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader title="Your workspaces" detail={`${workspaces.length} ${workspaces.length === 1 ? 'workspace' : 'workspaces'}`}>
+        <button type="button" onClick={() => setIsCreateOpen(true)} className={primaryButton}>Create workspace</button>
+      </PageHeader>
 
-      <div className="grid gap-5 lg:grid-cols-[1.5fr_0.9fr]">
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700">
-            <Building2 className="h-4 w-4 text-[#F5C518]" />
-            Workspace list
-          </div>
-          <div className="space-y-4">
-            {workspaces.map((workspace) => (
-              <div key={workspace.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl text-sm font-bold text-slate-900" style={{ backgroundColor: workspace.accent }}>
-                      {workspace.name.slice(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-900">{workspace.name}</div>
-                      <div className="text-xs text-slate-500">{workspace.description}</div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700">{workspace.role}</span>
-                    <button
-                      type="button"
-                      onClick={() => selectWorkspace(workspace.id)}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                    >
-                      {workspace.id === currentWorkspace?.id ? 'Active' : 'Select'}
-                    </button>
-                  </div>
+      <div className="grid items-start gap-5 lg:grid-cols-[1.5fr_1fr]">
+        <ul className="divide-y divide-line rounded-xl bg-surface shadow-card">
+          {workspaces.map((workspace) => (
+            <li key={workspace.id} className="flex items-center justify-between gap-4 p-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-on-primary" style={{ backgroundColor: workspace.accent }}>
+                  {workspace.name.slice(0, 2).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">{workspace.name}</p>
+                  <p className="text-[13px] text-muted">{workspace.role}{workspace.description && `. ${workspace.description}`}</p>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
+              {workspace.id === currentWorkspace?.id
+                ? <span className="shrink-0 text-[13px] text-muted">Open now</span>
+                : <button type="button" onClick={() => selectWorkspace(workspace.id)} className={`${secondaryButton} shrink-0`}>Open workspace</button>}
+            </li>
+          ))}
+        </ul>
 
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700">
-            <Sparkles className="h-4 w-4 text-[#F5C518]" />
-            Workspace role preview
-          </div>
-
-          <div className="rounded-2xl bg-slate-50 p-4">
-            <div className="text-xs uppercase tracking-[0.2em] text-slate-500">Current active</div>
-            <div className="mt-3 text-2xl font-bold text-slate-900">{currentWorkspace?.name}</div>
-            <div className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">{currentWorkspace?.role}</div>
-            <div className="mt-4 space-y-2 text-sm text-slate-600">
-              <div className="flex items-center justify-between"><span>Members</span><span className="font-semibold text-slate-800">{currentWorkspace?.members.length ?? 0}</span></div>
-              <div className="flex items-center justify-between"><span>Content</span><span className="font-semibold text-slate-800">{currentWorkspace?.contentCount ?? 0}</span></div>
-              <div className="flex items-center justify-between"><span>Status</span><span className="font-semibold text-slate-800">{currentWorkspace?.status}</span></div>
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <div className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Workspace members</div>
-            <div className="space-y-2">
-              {(currentWorkspace?.members ?? []).slice(0, 4).map((member) => (
-                <div key={member.id} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-sm">
-                  <div>
-                    <div className="font-medium text-slate-800">{member.name}</div>
-                    <div className="text-xs text-slate-500">{member.role}</div>
-                  </div>
-                  <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${member.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
-                    {member.active ? 'Active' : 'Inactive'}
-                  </span>
-                </div>
+        {currentWorkspace && (
+          <Panel title={`Members of ${currentWorkspace.name} (${members.length})`}>
+            <ul className="mt-2 divide-y divide-line border-t border-line">
+              {members.map((member) => (
+                <li key={member.id} className="flex items-baseline justify-between gap-3 px-5 py-2.5 text-[13px]">
+                  <span className="min-w-0 truncate font-medium text-ink">{member.name}</span>
+                  <span className="shrink-0 text-muted">{member.role}{!member.active && ', inactive'}</span>
+                </li>
               ))}
-            </div>
-          </div>
-        </div>
+            </ul>
+          </Panel>
+        )}
       </div>
 
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-lg rounded-xl bg-surface shadow-card p-5 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">New</div>
-                <h2 className="mt-2 text-2xl font-bold text-slate-900">Create workspace</h2>
+                <h2 className="text-lg font-semibold text-slate-900">Create workspace</h2>
               </div>
-              <button type="button" onClick={() => setIsCreateOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">✕</button>
+              <button type="button" aria-label="Close" onClick={() => setIsCreateOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">✕</button>
             </div>
 
             <form onSubmit={handleCreate} className="space-y-4">
@@ -633,7 +552,7 @@ const WorkspaceManagementPage: React.FC = () => {
                 <input
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-[#F5C518] focus:bg-white focus:ring-2 focus:ring-[#F5C518]/20"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20"
                   placeholder="Example: UniInside Commerce"
                 />
               </div>
@@ -644,17 +563,17 @@ const WorkspaceManagementPage: React.FC = () => {
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
                   rows={3}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-[#F5C518] focus:bg-white focus:ring-2 focus:ring-[#F5C518]/20"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20"
                   placeholder="Describe this workspace"
                 />
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">Initial role</label>
+                <label className="mb-2 block text-sm font-medium text-slate-700">Your role</label>
                 <select
                   value={role}
                   onChange={(event) => setRole(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-[#F5C518] focus:bg-white focus:ring-2 focus:ring-[#F5C518]/20"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20"
                 >
                   <option value="Owner">Owner</option>
                   <option value="Workspace Manager">Workspace Manager</option>
@@ -665,7 +584,7 @@ const WorkspaceManagementPage: React.FC = () => {
 
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setIsCreateOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700">Cancel</button>
-                <button type="submit" className="rounded-xl bg-[#F5C518] px-4 py-2.5 text-sm font-semibold text-[#111827] hover:bg-[#E5B510]">Create workspace</button>
+                <button type="submit" className="rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-on-action hover:bg-action-hover">Create workspace</button>
               </div>
             </form>
           </div>
@@ -802,22 +721,23 @@ const MainContent: React.FC = () => {
     routeSyncMode.current = 'push';
   }, [activeTab, contents, currentWorkspace?.slug, isAuthenticated, routeError, routeReady, selectedContentId]);
 
-  if (authLoading) return <div className="flex min-h-screen items-center justify-center bg-white"><LoaderCircle className="h-6 w-6 animate-spin text-[#F5C518]" aria-label="Loading session" /></div>;
+  if (authLoading) return <div className="flex min-h-screen items-center justify-center bg-white"><LoaderCircle className="h-6 w-6 animate-spin text-primary" aria-label="Loading session" /></div>;
   if (!isAuthenticated) return <AuthScreen />;
-  if (routeError) return <main className="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-6"><section className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm"><h1 className="text-xl font-bold text-slate-900">Page not found</h1><p className="mt-2 text-sm text-slate-500">{routeError}</p><button onClick={() => { setRouteError(''); setRouteReady(true); setActiveTab('dashboard'); }} className="mt-5 rounded-lg bg-[#F5C518] px-4 py-2 text-sm font-semibold text-slate-900">Go to workspace</button></section></main>;
+  if (routeError) return <main className="flex min-h-screen items-center justify-center bg-canvas p-6"><section className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm"><h1 className="text-xl font-bold text-slate-900">Page not found</h1><p className="mt-2 text-sm text-slate-500">{routeError}</p><button onClick={() => { setRouteError(''); setRouteReady(true); setActiveTab('dashboard'); }} className="mt-5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-slate-900">Go to workspace</button></section></main>;
   if (showWorkspacePicker) return <WorkspaceSelectionScreen />;
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#F8FAFC]">
+    <div className="h-dvh w-screen overflow-hidden bg-desk lg:p-3">
+      <div className="flex h-full overflow-hidden bg-canvas shadow-window lg:rounded-[20px]">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <Header onOpenCreateModal={handleOpenCreate} />
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
-          {contentLoading && <div role="status" className="mx-auto mb-3 max-w-[1520px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500">Loading workspace content...</div>}
-          {!contentLoading && contentLoadError && <div role="alert" className="mx-auto mb-3 max-w-[1520px] rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{contentLoadError}</div>}
-          <div className="max-w-[1520px] mx-auto">
+        <main className="flex-1 overflow-y-auto px-4 pb-6 pt-2 lg:px-6">
+          {contentLoading && <div role="status" className="mx-auto mb-3 max-w-[1640px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500">Loading workspace content...</div>}
+          {!contentLoading && contentLoadError && <div role="alert" className="mx-auto mb-3 max-w-[1640px] rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{contentLoadError}</div>}
+          <div className="max-w-[1640px] mx-auto">
             {activeTab === 'dashboard' && <DashboardView />}
             {activeTab === 'calendar' && (
               <CalendarView
@@ -828,6 +748,7 @@ const MainContent: React.FC = () => {
             {activeTab === 'kanban' && (
               <ProductionBoardView
                 onOpenPublishModal={handleOpenPublish}
+                onOpenCreateModal={handleOpenCreate}
               />
             )}
             {(activeTab === 'workspace' || activeTab === 'storyboard') && (
@@ -844,9 +765,10 @@ const MainContent: React.FC = () => {
             {activeTab === 'team' && <TeamManagementView />}
             {activeTab === 'settings' && <SettingsView />}
             {activeTab === 'profile' && <ProfileView />}
-            {activeTab === 'admin' && (userProfile.isPlatformAdmin ? <AdminView /> : <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Halaman ini hanya untuk admin platform.</div>)}
+            {activeTab === 'admin' && (userProfile.isPlatformAdmin ? <AdminView /> : <div className="rounded-xl bg-surface shadow-card p-8 text-center text-sm text-slate-500">Halaman ini hanya untuk admin platform.</div>)}
           </div>
         </main>
+      </div>
       </div>
 
       <ContentModal
@@ -868,9 +790,6 @@ const MainContent: React.FC = () => {
       )}
 
       <ToastContainer />
-      <div className="fixed bottom-4 right-4 z-40 hidden rounded-full border border-slate-200 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700 shadow-lg backdrop-blur-sm md:flex">
-        {currentWorkspace?.name ?? 'Workspace'}
-      </div>
     </div>
   );
 };

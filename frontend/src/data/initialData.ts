@@ -221,6 +221,8 @@ export const INITIAL_SETTINGS: CMSSettings = {
     'Research & Student Opinion',
   ],
   platforms: ['Instagram', 'TikTok', 'YouTube', 'LinkedIn', 'X (Twitter)'],
+  aiProvider: 'claude',
   aiModel: 'claude-opus-5-5',
+  geminiModel: 'gemini-helium',
   aiDefaultTone: 'Casual, student friendly',
 };

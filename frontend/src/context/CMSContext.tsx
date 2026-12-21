@@ -178,6 +178,7 @@ interface CMSContextType {
 }
 
 export interface SignedInUser {
+  id: string;
   name: string;
   email: string;
   avatarUrl: string;
@@ -255,12 +256,12 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
-  const [signedInUser, setSignedInUser] = useState<SignedInUser>({ name: '', email: '', avatarUrl: '' });
+  const [signedInUser, setSignedInUser] = useState<SignedInUser>({ id: '', name: '', email: '', avatarUrl: '' });
 
   const [showWorkspacePicker, setShowWorkspacePicker] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [selectedContentId, setSelectedContentId] = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => window.innerWidth >= 1024);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const currentWorkspace = workspaces.find((workspace) => workspace.id === activeWorkspaceId) ?? null;
@@ -317,8 +318,8 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const { user } = await api<{ user: { id: string; name: string; email: string; avatarUrl?: string | null; isPlatformAdmin?: boolean } }>('/auth/me');
         const { workspaces: rows } = await api<{ workspaces: Array<{ id: string; slug: string; name: string; description: string | null; role: string; memberCount: number; contentCount: number }> }>('/workspaces');
         if (cancelled) return;
-        const loaded = rows.map((row) => ({ id: row.id, slug: row.slug, name: row.name, description: row.description || '', role: row.role, accent: '#F5C518', status: 'Active' as const, contents: [], members: [], mediaAssets: [], activityLogs: [], settings: { ...INITIAL_SETTINGS, organizationName: row.name }, memberCount: row.memberCount, contentCount: row.contentCount }));
-        setSignedInUser({ name: user.name, email: user.email, avatarUrl: user.avatarUrl || '', isPlatformAdmin: Boolean(user.isPlatformAdmin) });
+        const loaded = rows.map((row) => ({ id: row.id, slug: row.slug, name: row.name, description: row.description || '', role: row.role, accent: '#7ED66F', status: 'Active' as const, contents: [], members: [], mediaAssets: [], activityLogs: [], settings: { ...INITIAL_SETTINGS, organizationName: row.name }, memberCount: row.memberCount, contentCount: row.contentCount }));
+        setSignedInUser({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl || '', isPlatformAdmin: Boolean(user.isPlatformAdmin) });
         setWorkspaces(loaded);
         setIsAuthenticated(true);
         const last = localStorage.getItem(STORAGE_KEYS.LAST_WORKSPACE);
@@ -441,7 +442,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const loadWorkspaces = async () => {
     const { workspaces: rows } = await api<{ workspaces: Array<{ id: string; slug: string; name: string; description: string | null; role: string; memberCount: number; contentCount: number }> }>('/workspaces');
-    const loaded = rows.map((row) => ({ id: row.id, slug: row.slug, name: row.name, description: row.description || '', role: row.role, accent: '#F5C518', status: 'Active' as const, contents: [], members: [], mediaAssets: [], activityLogs: [], settings: { ...INITIAL_SETTINGS, organizationName: row.name }, memberCount: row.memberCount, contentCount: row.contentCount }));
+    const loaded = rows.map((row) => ({ id: row.id, slug: row.slug, name: row.name, description: row.description || '', role: row.role, accent: '#7ED66F', status: 'Active' as const, contents: [], members: [], mediaAssets: [], activityLogs: [], settings: { ...INITIAL_SETTINGS, organizationName: row.name }, memberCount: row.memberCount, contentCount: row.contentCount }));
     setWorkspaces(loaded);
     const last = localStorage.getItem(STORAGE_KEYS.LAST_WORKSPACE);
     const target = loaded.find((row) => row.id === last) || loaded[0];
@@ -451,20 +452,20 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const login = async (email: string, password: string) => {
-    const { user } = await api<{ user: { name: string; email: string; avatarUrl?: string; isPlatformAdmin?: boolean } }>('/auth/sign-in', { method: 'POST', body: JSON.stringify({ email, password }) });
-    await loadWorkspaces(); setSignedInUser({ name: user.name, email: user.email, avatarUrl: user.avatarUrl || '', isPlatformAdmin: Boolean(user.isPlatformAdmin) }); setIsAuthenticated(true);
+    const { user } = await api<{ user: { id: string; name: string; email: string; avatarUrl?: string; isPlatformAdmin?: boolean } }>('/auth/sign-in', { method: 'POST', body: JSON.stringify({ email, password }) });
+    await loadWorkspaces(); setSignedInUser({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl || '', isPlatformAdmin: Boolean(user.isPlatformAdmin) }); setIsAuthenticated(true);
     showToast('success', 'Login successful', 'Your workspaces are ready.');
   };
 
   const register = async (name: string, username: string, email: string, password: string) => {
-    const { user } = await api<{ user: { name: string; email: string } }>('/auth/sign-up', { method: 'POST', body: JSON.stringify({ name, username, email, password }) });
-    await loadWorkspaces(); setSignedInUser({ name: user.name, email: user.email, avatarUrl: '' }); setIsAuthenticated(true);
+    const { user } = await api<{ user: { id: string; name: string; email: string } }>('/auth/sign-up', { method: 'POST', body: JSON.stringify({ name, username, email, password }) });
+    await loadWorkspaces(); setSignedInUser({ id: user.id, name: user.name, email: user.email, avatarUrl: '' }); setIsAuthenticated(true);
     showToast('success', 'Account created', 'Create or join a workspace to get started.');
   };
 
   const loginWithGoogle = async (credential: string, password?: string) => {
-    const { user, created } = await api<{ user: { name: string; email: string; avatarUrl?: string; isPlatformAdmin?: boolean }; created: boolean }>('/auth/google', { method: 'POST', body: JSON.stringify({ accessToken: credential, password }) });
-    await loadWorkspaces(); setSignedInUser({ name: user.name, email: user.email, avatarUrl: user.avatarUrl || '', isPlatformAdmin: Boolean(user.isPlatformAdmin) }); setIsAuthenticated(true);
+    const { user, created } = await api<{ user: { id: string; name: string; email: string; avatarUrl?: string; isPlatformAdmin?: boolean }; created: boolean }>('/auth/google', { method: 'POST', body: JSON.stringify({ accessToken: credential, password }) });
+    await loadWorkspaces(); setSignedInUser({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl || '', isPlatformAdmin: Boolean(user.isPlatformAdmin) }); setIsAuthenticated(true);
     showToast('success', created ? 'Account created' : 'Login successful', created ? 'Create or join a workspace to get started.' : 'Your workspaces are ready.');
   };
 
@@ -472,7 +473,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try { await api('/auth/logout', { method: 'POST' }); } catch { /* Clear local session state even if the API is unavailable. */ }
     window.history.replaceState(null, '', window.location.pathname);
     setIsAuthenticated(false);
-    setSignedInUser({ name: '', email: '', avatarUrl: '' }); setWorkspaces([]); setActiveWorkspaceId('');
+    setSignedInUser({ id: '', name: '', email: '', avatarUrl: '' }); setWorkspaces([]); setActiveWorkspaceId('');
     setShowWorkspacePicker(false);
     setActiveTab('dashboard');
     showToast('info', 'Logged out', 'You have been signed out.');
@@ -500,7 +501,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       name: row.name,
       description: row.description,
       role: row.role,
-      accent: data.accent || '#F5C518',
+      accent: data.accent || '#7ED66F',
       status: 'Active',
       contents: [],
       members: [],
@@ -1021,13 +1022,13 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: 'log-' + Date.now(),
       actorId: 'admin',
       actorName: 'CMS System',
-      action: 'Executed the weekly period close and refreshed content debt.',
+      action: 'previewed the week close on this screen.',
       timestamp: new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }),
       badgeType: 'alert',
     };
     setActivityLogs((prev) => [newLog, ...prev]);
 
-    showToast('info', 'Weekly period closed', 'Content credits and debt have been updated.');
+    showToast('info', 'Week close preview', 'Debt was recalculated on this screen only. Reload the page to undo it.');
   };
 
   return (

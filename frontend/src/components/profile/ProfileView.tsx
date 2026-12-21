@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, CloudOff, BadgeCheck } from 'lucide-react';
+import { Camera, CloudOff } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
-import { api, apiUrl } from '../../api/client';
+import { api, avatarSrc } from '../../api/client';
 import { SectionCard, ViewField, FieldLabel, FieldError, inputClass } from './SectionCard';
 import { AvatarCropModal } from './AvatarCropModal';
 
@@ -28,9 +28,6 @@ const AVATAR_HINT = 'Minimal 800×800 px. Format JPG atau PNG, maks 2 MB.';
 
 const nationalPhone = (phone: string) => phone.replace(/^\+62/, '');
 
-// Avatar URLs are stored as "/api/…"; route them through the configured API base.
-const avatarSrc = (url: string) => (url.startsWith('/api/') ? apiUrl(url.slice(4)) : url);
-
 const initials = (name: string) =>
   name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() || '').join('') || '?';
 
@@ -45,7 +42,7 @@ function payloadFor(card: CardId, draft: Draft) {
   return { ...draft, phone: draft.phone ? `+62${draft.phone.replace(/^0/, '')}` : '' };
 }
 
-const outlineButton = 'inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted disabled:opacity-40';
+const outlineButton = 'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted disabled:opacity-40';
 
 export const ProfileView: React.FC = () => {
   const { showToast, updateSignedInUser, refreshWorkspaceData } = useCMS();
@@ -170,12 +167,11 @@ export const ProfileView: React.FC = () => {
 
   return (
     <div className="max-w-[880px]">
-      <h1 className="mb-6 text-[28px] font-bold leading-9 text-ink max-md:text-2xl">Edit Profile</h1>
 
-      <div className="overflow-hidden rounded-3xl border border-line bg-surface max-md:rounded-2xl">
+      <div className="flex flex-col gap-4">
         <AvatarBlock profile={profile} onChange={applyProfile} />
 
-        <div className="flex flex-col gap-4 p-8 max-md:p-4">
+        <div className="flex flex-col gap-4">
           <SectionCard
             {...cardProps('personal')}
             view={
@@ -186,8 +182,8 @@ export const ProfileView: React.FC = () => {
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="break-all">{profile.email}</span>
                     {profile.emailVerified && (
-                      <span className="inline-flex h-6 items-center gap-1 rounded-lg bg-green-100 px-2 text-xs font-semibold text-green-600">
-                        <BadgeCheck className="h-3.5 w-3.5" /> Terverifikasi
+                      <span className="text-xs font-normal text-muted">
+                        Terverifikasi
                       </span>
                     )}
                   </span>
@@ -262,7 +258,7 @@ export const ProfileView: React.FC = () => {
                     aria-invalid={Boolean(fieldErrors.bio)}
                     className={`${inputClass} h-auto min-h-[140px] resize-none py-3 pb-8 leading-6`}
                   />
-                  <span className="pointer-events-none absolute bottom-2.5 right-3.5 font-mono text-xs text-muted">{(draft.bio ?? '').length}/500</span>
+                  <span className="pointer-events-none absolute bottom-2.5 right-3.5 tabular-nums text-xs text-muted">{(draft.bio ?? '').length}/500</span>
                 </div>
                 <FieldError message={fieldErrors.bio} />
               </div>
@@ -272,7 +268,7 @@ export const ProfileView: React.FC = () => {
       </div>
 
       {pendingCard && editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4" role="presentation" onMouseDown={() => setPendingCard(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={() => setPendingCard(null)}>
           <div
             role="alertdialog"
             aria-modal="true"
@@ -357,21 +353,21 @@ const AvatarBlock: React.FC<{ profile: Profile; onChange: (profile: Profile) => 
   };
 
   return (
-    <div className="flex items-center gap-6 border-b border-line p-8 max-md:flex-col max-md:items-start max-md:gap-4 max-md:p-5">
+    <div className="flex items-center gap-5 rounded-xl bg-surface p-5 shadow-card max-md:flex-col max-md:items-start">
       <button
         type="button"
         onClick={pickFile}
         disabled={busy}
         aria-label="Ganti foto profil"
-        className="group relative h-28 w-28 shrink-0 rounded-full ring-4 ring-surface outline outline-1 outline-line max-md:h-[88px] max-md:w-[88px]"
+        className="group relative h-20 w-20 shrink-0 rounded-full ring-4 ring-surface outline outline-1 outline-line"
       >
         {profile.avatarUrl ? (
           <img src={avatarSrc(profile.avatarUrl)} alt="" className="h-full w-full rounded-full object-cover" />
         ) : (
-          <span className="flex h-full w-full items-center justify-center rounded-full bg-primary text-4xl font-bold text-ink">{initials(profile.name)}</span>
+          <span className="flex h-full w-full items-center justify-center rounded-full bg-primary text-2xl font-medium text-on-primary">{initials(profile.name)}</span>
         )}
-        <span className="absolute inset-0 flex items-center justify-center rounded-full bg-ink/50 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-          <Camera className="h-6 w-6 text-white" />
+        <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <Camera className="h-6 w-6 text-[#ffffff]" />
         </span>
         {busy && (
           <svg className="absolute -inset-1 h-[calc(100%+8px)] w-[calc(100%+8px)] animate-spin" viewBox="0 0 100 100" aria-hidden="true">

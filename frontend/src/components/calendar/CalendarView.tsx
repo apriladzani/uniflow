@@ -1,19 +1,9 @@
 import React, { useState } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Filter,
-  Search,
-  Plus,
-  Eye,
-  Edit2,
-  Trash2,
-  Calendar as CalendarIcon,
-  List,
-  Columns,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { ContentItem } from '../../types/cms';
+import { localDateKey as dateKey, parseLocalDateTime, shortDate, startOfWeek, weekRangeLabel } from '../../utils/date';
+import { PageHeader, Segmented, pillSelect, linkButton, secondaryButton } from '../ui/Page';
 
 interface CalendarViewProps {
   onOpenCreateWithDate: (date: string) => void;
@@ -44,6 +34,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // Start on the current month, while keeping the existing month navigation.
   const [currentYear, setCurrentYear] = useState<number>(() => new Date().getFullYear());
   const [currentMonth, setCurrentMonth] = useState<number>(() => new Date().getMonth());
+  const [weekStart, setWeekStart] = useState<Date>(() => startOfWeek());
 
   const monthNames = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -73,7 +64,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const calendarDate = (content: ContentItem) => content.status === 'Published' && content.actualPublishDate
     ? content.actualPublishDate.slice(0, 10)
     : content.targetPublishDate;
-  const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
   // The API is workspace scoped; apply the active workspace key at the view boundary too.
   const filteredContents = contents.filter((c) => {
@@ -104,427 +94,210 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     calendarCells.push({ dayNumber: d, dateString });
   }
 
-  const getPlatformStyle = (p: string) => {
-    switch (p) {
-      case 'Instagram':
-        return 'border-rose-400 bg-rose-50/90 text-rose-900';
-      case 'TikTok':
-        return 'border-slate-800 bg-slate-900 text-white';
-      case 'YouTube':
-        return 'border-red-500 bg-red-50 text-red-900';
-      case 'LinkedIn':
-        return 'border-blue-500 bg-blue-50 text-blue-900';
-      default:
-        return 'border-sky-500 bg-sky-50 text-sky-900';
-    }
+  const isPublished = (content: ContentItem) => content.status === 'Published';
+  const today = dateKey(new Date());
+  const isLate = (content: ContentItem) => !isPublished(content) && content.targetPublishDate < today;
+
+  const openContent = (id: string) => {
+    setSelectedContentId(id);
+    setActiveTab('workspace');
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'Published':
-        return 'bg-emerald-100 text-emerald-800';
-      case 'Scheduled':
-        return 'bg-teal-100 text-teal-800';
-      case 'Review':
-      case 'Revision':
-        return 'bg-amber-100 text-amber-800';
-      default:
-        return 'bg-slate-100 text-slate-700';
-    }
+  const step = (direction: 1 | -1) => {
+    if (viewMode === 'week') {
+      setWeekStart((start) => {
+        const next = new Date(start);
+        next.setDate(next.getDate() + direction * 7);
+        return next;
+      });
+    } else if (direction === 1) handleNextMonth();
+    else handlePrevMonth();
   };
+
+  const goToToday = () => {
+    const now = new Date();
+    setCurrentMonth(now.getMonth());
+    setCurrentYear(now.getFullYear());
+    setWeekStart(startOfWeek(now));
+  };
+
+  const weekDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(weekStart);
+    date.setDate(date.getDate() + index);
+    return { date, dateString: dateKey(date) };
+  });
+
+  const monthDays = calendarCells.filter((cell) => cell.dayNumber);
+  const itemsOn = (key: string) => filteredContents.filter((c) => calendarDate(c) === key);
+  const visibleKeys = new Set(viewMode === 'week' ? weekDays.map((day) => day.dateString) : monthDays.map((cell) => cell.dateString));
+  const visibleCount = viewMode === 'list' ? filteredContents.length : filteredContents.filter((c) => visibleKeys.has(calendarDate(c))).length;
+
+  const title = viewMode === 'month' ? `${monthNames[currentMonth]} ${currentYear}` : viewMode === 'week' ? weekRangeLabel(weekStart) : 'All content';
+  const unit = viewMode === 'week' ? 'week' : 'month';
+
+  const renderItem = (content: ContentItem) => (
+    <button
+      key={content.id}
+      type="button"
+      onClick={() => openContent(content.id)}
+      className={`block w-full rounded-md px-2 py-1.5 text-left transition-colors ${isLate(content) ? 'bg-rose-50 hover:bg-rose-100' : isPublished(content) ? 'bg-primary-soft hover:bg-primary-border' : 'bg-chip hover:bg-line'}`}
+    >
+      <span className="line-clamp-2 text-[13px] font-medium leading-[1.35] text-ink">{content.title}</span>
+      <span className={`mt-0.5 block text-xs ${isLate(content) ? 'text-rose-700' : 'text-muted'}`}>
+        {content.platform}, {isLate(content) ? `overdue in ${content.status}` : content.status}
+      </span>
+    </button>
+  );
+
+  const addButton = (key: string) => (
+    <button
+      type="button"
+      onClick={() => onOpenCreateWithDate(key)}
+      aria-label={`Add content on ${shortDate(key)}`}
+      className="rounded-md p-1.5 text-muted transition-colors hover:bg-chip hover:text-ink"
+    >
+      <Plus className="h-4 w-4" />
+    </button>
+  );
+
+  /** One row per day: the phone layout for month and week. */
+  const agenda = (keys: string[]) => (
+    <ul className="divide-y divide-line rounded-xl bg-surface shadow-card md:hidden">
+      {keys.map((key) => (
+        <li key={key} className="flex items-start gap-3 px-4 py-2.5">
+          <span className={`w-16 shrink-0 pt-1 text-[13px] ${key === today ? 'font-bold text-ink' : 'text-muted'}`}>
+            {parseLocalDateTime(key).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}
+          </span>
+          <div className="min-w-0 flex-1 space-y-1.5">{itemsOn(key).map(renderItem)}</div>
+          {addButton(key)}
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
-    <div className="space-y-4">
-      {/* Top Filter & View Controls */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Navigation month/year */}
-          <div className="flex items-center gap-3">
-            <h2 className="text-base font-bold text-slate-900 font-mono">
-              {monthNames[currentMonth]} {currentYear}
-            </h2>
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-              <button
-                onClick={handlePrevMonth}
-                className="p-1 hover:bg-white rounded text-slate-600 hover:text-slate-900 transition-colors"
-                aria-label="Previous Month"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => {
-                  setCurrentMonth(9);
-                  setCurrentYear(2026);
-                }}
-                className="px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-white rounded transition-colors"
-              >
-                Today
-              </button>
-              <button
-                onClick={handleNextMonth}
-                className="p-1 hover:bg-white rounded text-slate-600 hover:text-slate-900 transition-colors"
-                aria-label="Next Month"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+    <div className="space-y-5">
+      <PageHeader title={title} detail={`${visibleCount} ${visibleCount === 1 ? 'item' : 'items'}`}>
+        {viewMode !== 'list' && (
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={() => step(-1)} aria-label={`Previous ${unit}`} className={`${secondaryButton} px-2!`}><ChevronLeft className="h-4 w-4" /></button>
+            <button type="button" onClick={goToToday} className={secondaryButton}>Today</button>
+            <button type="button" onClick={() => step(1)} aria-label={`Next ${unit}`} className={`${secondaryButton} px-2!`}><ChevronRight className="h-4 w-4" /></button>
           </div>
+        )}
+        <Segmented
+          label="Calendar view"
+          value={viewMode}
+          onChange={setViewMode}
+          options={[{ value: 'month', label: 'Month' }, { value: 'week', label: 'Week' }, { value: 'list', label: 'List' }]}
+        />
+      </PageHeader>
 
-          {/* View mode segmented controls */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-            <button
-              onClick={() => setViewMode('month')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                viewMode === 'month' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <CalendarIcon className="w-3.5 h-3.5" />
-              <span>Month</span>
-            </button>
-            <button
-              onClick={() => setViewMode('week')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                viewMode === 'week' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Columns className="w-3.5 h-3.5" />
-              <span>Week</span>
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                viewMode === 'list' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-              <span>List</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Filter bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 text-xs">
-          {/* Search */}
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search content title..."
-              className="w-full pl-8 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#F5C518]"
-            />
-          </div>
-
-          {/* Platform filter */}
-          <select
-            value={selectedPlatform}
-            onChange={(e) => setSelectedPlatform(e.target.value)}
-            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#F5C518]"
-          >
-            <option value="all">All Platforms</option>
-            {settings.platforms.map((p) => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </select>
-
-          {/* Member filter */}
-          <select
-            value={selectedMember}
-            onChange={(e) => setSelectedMember(e.target.value)}
-            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#F5C518]"
-          >
-            <option value="all">All Members (PIC & Contributors)</option>
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
-            ))}
-          </select>
-
-          {/* Pillar filter */}
-          <select
-            value={selectedPillar}
-            onChange={(e) => setSelectedPillar(e.target.value)}
-            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#F5C518]"
-          >
-            <option value="all">All Content Pillars</option>
-            {settings.contentPillars.map((p) => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </select>
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="search" aria-label="Search by title" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search by title" className="h-8 rounded-full border border-line bg-surface px-3.5 text-[13px] text-ink placeholder:text-muted max-sm:w-full sm:w-52" />
+        <select aria-label="Filter by platform" value={selectedPlatform} onChange={(e) => setSelectedPlatform(e.target.value)} className={pillSelect}>
+          <option value="all">All platforms</option>
+          {settings.platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <select aria-label="Filter by member" value={selectedMember} onChange={(e) => setSelectedMember(e.target.value)} className={pillSelect}>
+          <option value="all">All members</option>
+          {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+        <select aria-label="Filter by content pillar" value={selectedPillar} onChange={(e) => setSelectedPillar(e.target.value)} className={pillSelect}>
+          <option value="all">All content pillars</option>
+          {settings.contentPillars.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
       </div>
 
-      {/* MONTH VIEW */}
       {viewMode === 'month' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          {/* Day of week headers */}
-          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center py-2.5 text-xs font-bold text-slate-600">
-            <div>Monday</div>
-            <div>Tuesday</div>
-            <div>Wednesday</div>
-            <div>Thursday</div>
-            <div>Friday</div>
-            <div className="text-amber-700">Saturday</div>
-            <div className="text-rose-600">Sunday</div>
-          </div>
-
-          {/* Month grid cells */}
-          <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-slate-100 min-h-[580px]">
-            {calendarCells.map((cell, idx) => {
-              if (!cell.dayNumber) {
-                return (
-                  <div
-                    key={`empty-${idx}`}
-                    className="bg-slate-50/40 p-2 min-h-[95px] text-slate-300"
-                  />
-                );
-              }
-
-              const dayContents = filteredContents.filter((c) => calendarDate(c) === cell.dateString);
-
-              const isToday = cell.dateString === dateKey(new Date());
-
-              return (
-                <div
-                  key={cell.dateString}
-                  className={`p-2 min-h-[105px] flex flex-col justify-between hover:bg-slate-50/70 transition-colors group relative ${
-                    isToday ? 'bg-amber-50/30' : 'bg-white'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1.5">
+        <>
+          {agenda(monthDays.map((cell) => cell.dateString))}
+          <div className="hidden overflow-hidden rounded-xl bg-surface shadow-card md:block">
+            <div className="grid grid-cols-7 border-b border-line text-[13px] font-medium text-muted">
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <div key={day} className="px-3 py-2">{day}</div>)}
+            </div>
+            <div className="-mb-px -mr-px grid grid-cols-7">
+              {calendarCells.map((cell, idx) => cell.dayNumber ? (
+                <div key={cell.dateString} className="min-h-28 min-w-0 border-b border-r border-line p-1.5">
+                  <div className="mb-1 flex items-center justify-between">
                     <span
-                      className={`text-xs font-mono font-bold w-6 h-6 rounded-full flex items-center justify-center ${
-                        isToday
-                          ? 'bg-[#F5C518] text-[#111827] shadow-xs'
-                          : 'text-slate-700 group-hover:text-black'
-                      }`}
+                      aria-current={cell.dateString === today ? 'date' : undefined}
+                      className={`flex h-7 min-w-7 items-center justify-center rounded-md text-[13px] tabular-nums ${cell.dateString === today ? 'bg-primary font-bold text-on-primary' : 'text-ink'}`}
                     >
                       {cell.dayNumber}
                     </span>
-
-                    {/* Quick add button */}
-                    <button
-                      onClick={() => onOpenCreateWithDate(cell.dateString)}
-                      title={`Schedule content on ${cell.dateString}`}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-slate-900 hover:bg-slate-200 rounded transition-opacity"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
+                    {addButton(cell.dateString)}
                   </div>
-
-                  {/* Day items */}
-                  <div className="space-y-1 flex-1 overflow-y-auto max-h-24">
-                    {dayContents.map((content) => (
-                      <div
-                        key={content.id}
-                        onClick={() => {
-                          setSelectedContentId(content.id);
-                          setActiveTab('workspace');
-                        }}
-                        className={`p-1.5 rounded-md text-[11px] border cursor-pointer transition-all hover:scale-[1.01] shadow-2xs ${getPlatformStyle(
-                          content.platform
-                        )}`}
-                        title={`${content.title} (${content.status})`}
-                      >
-                        <div className="flex items-center justify-between gap-1 mb-0.5">
-                          <span className="font-bold text-[9px] uppercase tracking-wide opacity-80">
-                            {content.platform}
-                          </span>
-                          <span className="text-[9px] font-mono px-1 rounded bg-black/10">
-                            {content.status}
-                          </span>
-                        </div>
-                        <p className="line-clamp-2 font-semibold leading-tight">
-                          {content.title}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {dayContents.length === 0 && (
-                    <div className="text-[10px] text-slate-300 italic self-end opacity-0 group-hover:opacity-100">
-                      Empty
-                    </div>
-                  )}
+                  <div className="max-h-40 space-y-1 overflow-y-auto">{itemsOn(cell.dateString).map(renderItem)}</div>
                 </div>
-              );
-            })}
+              ) : <div key={`empty-${idx}`} className="border-b border-r border-line bg-surface-muted" />)}
+            </div>
           </div>
-        </div>
+        </>
       )}
 
-      {/* WEEK VIEW */}
       {viewMode === 'week' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4">
-          {(() => {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const monday = new Date(today);
-            monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-            const days = Array.from({ length: 7 }, (_, index) => {
-              const date = new Date(monday);
-              date.setDate(monday.getDate() + index);
-              const dateString = dateKey(date);
-              return { date: dateString, label: date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), highlight: dateString === dateKey(today) };
-            });
-            const weekEnd = new Date(monday);
-            weekEnd.setDate(weekEnd.getDate() + 6);
-            const weeklyItems = filteredContents.filter((content) => days.some((day) => day.date === calendarDate(content)));
-            return <>
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">
-              Production Schedule: {monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - {weekEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-            </h3>
-            <span className="text-xs text-slate-500 font-mono">Scheduled Items: {weeklyItems.length}</span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
-            {days.map((day) => {
-              const dayItems = filteredContents.filter((c) => calendarDate(c) === day.date);
-              return (
-                <div
-                  key={day.date}
-                  className={`rounded-xl border p-3 flex flex-col justify-between min-h-[300px] ${
-                    day.highlight
-                      ? 'border-[#F5C518] bg-amber-50/30'
-                      : 'border-slate-200 bg-slate-50/50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-800">{day.label}</span>
-                    <button
-                      onClick={() => onOpenCreateWithDate(day.date)}
-                      className="p-1 hover:bg-slate-200 rounded text-slate-500"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <div className="space-y-2 flex-1 overflow-y-auto">
-                    {dayItems.map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => {
-                          setSelectedContentId(item.id);
-                          setActiveTab('workspace');
-                        }}
-                        className="bg-white p-2.5 rounded-lg border border-slate-200 shadow-2xs cursor-pointer hover:border-slate-400 text-xs transition-colors"
-                      >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] font-bold text-slate-700">{item.platform}</span>
-                          <span className={`text-[9px] px-1.5 py-0.2 rounded font-medium ${getStatusBadge(item.status)}`}>
-                            {item.status}
-                          </span>
-                        </div>
-                        <p className="font-semibold text-slate-900 line-clamp-2">{item.title}</p>
-                        <div className="text-[10px] text-slate-400 mt-1">PIC: {members.find(m => m.id === item.picId)?.name}</div>
-                      </div>
-                    ))}
-
-                    {dayItems.length === 0 && (
-                      <div className="text-center py-8 text-xs text-slate-400">
-                        No releases
-                      </div>
-                    )}
-                  </div>
+        <>
+          {agenda(weekDays.map((day) => day.dateString))}
+          <div className="hidden overflow-hidden rounded-xl bg-surface shadow-card md:grid md:grid-cols-7">
+            {weekDays.map(({ date, dateString }) => (
+              <div key={dateString} className="min-h-80 min-w-0 border-r border-line p-2 last:border-r-0">
+                <div className="mb-2 flex items-center justify-between">
+                  <span aria-current={dateString === today ? 'date' : undefined} className={`rounded-md px-1.5 py-1 text-[13px] ${dateString === today ? 'bg-primary font-bold text-on-primary' : 'text-ink'}`}>
+                    {date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}
+                  </span>
+                  {addButton(dateString)}
                 </div>
-              );
-            })}
+                <div className="space-y-1.5">{itemsOn(dateString).map(renderItem)}</div>
+              </div>
+            ))}
           </div>
-            </>;
-          })()}
-        </div>
+        </>
       )}
 
-      {/* LIST VIEW */}
       {viewMode === 'list' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[10px]">
-                  <th className="py-3 px-4">Content Title</th>
-                  <th className="py-3 px-3">Platform</th>
-                  <th className="py-3 px-3">Pillar</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3">PIC & Contributors</th>
-                  <th className="py-3 px-3">Target Date</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+        <div className="relative overflow-x-auto rounded-xl bg-surface shadow-card">
+          <table className="w-full min-w-[820px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-line text-[13px] text-muted">
+                <th className="px-5 py-3 font-medium">Title</th>
+                <th className="px-3 py-3 font-medium">Platform</th>
+                <th className="px-3 py-3 font-medium">Stage</th>
+                <th className="px-3 py-3 font-medium">Owner</th>
+                <th className="px-3 py-3 font-medium">Date</th>
+                <th className="px-5 py-3"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {filteredContents.map((content) => (
+                <tr key={content.id}>
+                  <td className="max-w-sm px-5 py-3">
+                    <button type="button" onClick={() => openContent(content.id)} className="line-clamp-2 text-left font-medium text-ink underline-offset-4 hover:underline">{content.title}</button>
+                    <span className="block text-[13px] text-muted">{content.pillar}</span>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 text-ink">{content.platform}<span className="block text-[13px] text-muted">{content.format}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-ink">{content.status}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-ink">{members.find((m) => m.id === content.picId)?.name || 'No owner'}</td>
+                  <td className="whitespace-nowrap px-3 py-3 tabular-nums text-ink">
+                    {shortDate(calendarDate(content))}
+                    <span className={`block text-[13px] ${isLate(content) ? 'text-rose-700' : 'text-muted'}`}>{isPublished(content) ? 'Published' : isLate(content) ? 'Overdue' : 'Target'}</span>
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-3 text-right">
+                    <button type="button" onClick={() => onOpenEditModal(content)} aria-label={`Edit ${content.title}`} className={linkButton}>Edit</button>
+                    <button
+                      type="button"
+                      onClick={() => { if (confirm(`Delete "${content.title}"?`)) deleteContent(content.id); }}
+                      aria-label={`Delete ${content.title}`}
+                      className={`${linkButton} ml-4 text-rose-700!`}
+                    >
+                      Delete
+                    </button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredContents.map((content) => {
-                  const pic = members.find((m) => m.id === content.picId);
-                  return (
-                    <tr key={content.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-semibold text-slate-900 max-w-xs truncate">
-                        <button
-                          onClick={() => {
-                            setSelectedContentId(content.id);
-                            setActiveTab('workspace');
-                          }}
-                          className="hover:underline text-left text-slate-900 truncate block w-full"
-                        >
-                          {content.title}
-                        </button>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="font-medium text-slate-700">{content.platform}</span>
-                        <span className="text-[10px] text-slate-400 block">{content.format}</span>
-                      </td>
-                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{content.pillar}</td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${getStatusBadge(content.status)}`}>
-                          {content.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="font-semibold text-slate-800">{pic?.name || 'UIM Crew'}</span>
-                        <span className="text-[10px] text-slate-400 block">
-                          +{content.contributorIds.length} eligible credits
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 font-mono tabular-nums text-slate-800 whitespace-nowrap">
-                        {content.targetPublishDate}
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => {
-                              setSelectedContentId(content.id);
-                              setActiveTab('workspace');
-                            }}
-                            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md"
-                            title="Open Workspace"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => onOpenEditModal(content)}
-                            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md"
-                            title="Edit Content"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (confirm(`Delete content "${content.title}"?`)) {
-                                deleteContent(content.id);
-                              }
-                            }}
-                            className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-md"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+              ))}
+              {filteredContents.length === 0 && <tr><td colSpan={6} className="px-5 py-8 text-sm text-muted">No content matches these filters.</td></tr>}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

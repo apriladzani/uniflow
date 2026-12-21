@@ -1,24 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  LayoutGrid,
-  Calendar,
-  FileEdit,
-  BarChart3,
-  Sparkles,
-  Image,
-  TrendingUp,
-  Users,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  Clapperboard,
-  Scale,
-  X,
-  FolderKanban,
+  CalendarDays,
+  ChartColumn,
   Check,
+  ChevronDown,
+  House,
+  Images,
+  Layers,
+  LayoutGrid,
   LogOut,
+  MessageCircle,
+  PanelLeft,
+  PenLine,
+  ReceiptText,
+  Settings,
   ShieldCheck,
+  SquareKanban,
+  UsersRound,
+  X,
+  type LucideIcon,
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { BrandLogo } from '../../branding';
@@ -31,6 +31,7 @@ export const Sidebar: React.FC = () => {
     setSidebarOpen,
     toggleSidebar,
     totalTeamDebt,
+    contents,
     currentWorkspace,
     workspaces,
     activeWorkspaceId,
@@ -67,111 +68,107 @@ export const Sidebar: React.FC = () => {
     };
   }, [isWorkspaceMenuOpen]);
 
+  const openCount = contents.filter((content) => content.workspaceId === activeWorkspaceId && content.status !== 'Published').length;
+
+  const openTab = (id: string) => {
+    setActiveTab(id);
+    if (window.innerWidth < 1024) setSidebarOpen(false);
+  };
+
   const navigationGroups = [
     {
-      groupTitle: 'WORKSPACE',
+      groupTitle: 'Content',
       items: [
-        { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
-        { id: 'calendar', label: 'Calendar', icon: Calendar },
-        { id: 'workspace', label: 'Workspace', icon: FileEdit },
-        { id: 'kanban', label: 'Production', icon: BarChart3 },
+        { id: 'dashboard', label: 'Dashboard', icon: House },
+        { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+        { id: 'workspace', label: 'Workspace', icon: PenLine },
+        { id: 'kanban', label: 'Production', icon: SquareKanban, badge: openCount ? String(openCount) : undefined },
       ],
     },
     {
-      groupTitle: 'CREATIVE TOOLS',
+      groupTitle: 'Create',
       items: [
-        { id: 'ai', label: 'AI Assistant', icon: Sparkles },
-        { id: 'media', label: 'Media', icon: Image },
+        { id: 'ai', label: 'AI Assistant', icon: MessageCircle },
+        { id: 'media', label: 'Media', icon: Images },
       ],
     },
     {
-      groupTitle: 'MANAGEMENT',
+      groupTitle: 'Manage',
       items: [
-        { id: 'performance', label: 'Performance', icon: TrendingUp },
-        { id: 'debt', label: 'Content Debt', icon: Scale, badge: totalTeamDebt > 0 ? `${totalTeamDebt} Debt` : undefined },
-        { id: 'team', label: 'Team', icon: Users },
-        { id: 'workspace-management', label: 'Workspaces', icon: FolderKanban },
-        { id: 'settings', label: 'Settings', icon: Settings },
+        { id: 'performance', label: 'Performance', icon: ChartColumn },
+        { id: 'debt', label: 'Content Debt', icon: ReceiptText, badge: totalTeamDebt > 0 ? String(totalTeamDebt) : undefined },
+        { id: 'team', label: 'Team', icon: UsersRound },
+        { id: 'workspace-management', label: 'Workspaces', icon: Layers },
       ],
     },
     ...(userProfile.isPlatformAdmin ? [{
-      groupTitle: 'PLATFORM',
+      groupTitle: 'Platform',
       items: [{ id: 'admin', label: 'Admin', icon: ShieldCheck }],
     }] : []),
   ];
+
+  const navItem = (id: string, label: string, Icon: LucideIcon, badge?: string) => {
+    const isActive = activeTab === id || (id === 'workspace' && activeTab === 'storyboard');
+    return (
+      <button
+        key={id}
+        type="button"
+        onClick={() => openTab(id)}
+        aria-current={isActive ? 'page' : undefined}
+        aria-label={sidebarOpen ? undefined : label}
+        title={sidebarOpen ? undefined : label}
+        className={`relative flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm transition-colors ${sidebarOpen ? '' : 'justify-center'} ${
+          isActive ? 'bg-primary font-medium text-on-primary' : 'text-slate-700 hover:bg-chip hover:text-ink'
+        }`}
+      >
+        <Icon className="h-[17px] w-[17px] shrink-0" />
+        {sidebarOpen && <span className="truncate">{label}</span>}
+        {badge && sidebarOpen && <span className={`ml-auto rounded-md px-1.5 py-0.5 text-xs tabular-nums ${isActive ? 'bg-on-primary/10' : 'bg-line text-slate-600'}`}>{badge}</span>}
+      </button>
+    );
+  };
 
   return (
     <>
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/20 z-40 lg:hidden backdrop-blur-[1px]"
+          className="fixed inset-0 bg-slate-900/20 z-40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       <aside
-        className={`fixed lg:static top-0 bottom-0 left-0 z-50 flex flex-col bg-white text-slate-700 transition-all duration-300 ease-in-out border-r border-slate-200 overflow-visible max-w-[calc(100vw-1rem)] ${
-          sidebarOpen ? 'w-[232px] translate-x-0' : '-translate-x-full lg:translate-x-0 lg:w-[76px]'
+        className={`fixed inset-y-0 left-0 z-50 flex max-w-[calc(100vw-1rem)] flex-col overflow-visible bg-canvas text-ink transition-all duration-300 ease-in-out max-lg:shadow-xl lg:static ${
+          sidebarOpen ? 'w-[252px] translate-x-0' : '-translate-x-full lg:w-[68px] lg:translate-x-0'
         }`}
       >
-        <div className={`h-20 flex items-center border-b border-slate-200 shrink-0 bg-white ${sidebarOpen ? 'justify-between px-3 sm:px-5' : 'justify-center px-0'}`}>
-          <div className={`flex items-center overflow-hidden ${sidebarOpen ? 'gap-3.5' : 'justify-center'}`}>
-            <BrandLogo className="w-10 h-10 rounded-xl shrink-0 shadow-sm" imageClassName={sidebarOpen ? 'h-12 w-auto max-w-[104px] rounded-lg shrink-0' : 'h-11 w-11 rounded-lg shrink-0'} iconClassName="w-5 h-5 stroke-[2.2]" />
-
-            {sidebarOpen && (
-              <div className="flex flex-col truncate">
-                <span className="font-bold text-slate-900 text-[15px] tracking-tight leading-snug">
-                  {currentWorkspace?.name ?? 'UniFlow'}
-                </span>
-                <span className="text-[12px] text-slate-500 font-normal truncate">
-                  CMS Workspace
-                </span>
-              </div>
-            )}
-          </div>
-
-          <button
-            onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-1.5 text-slate-500 hover:text-slate-700 rounded-md hover:bg-slate-100"
-            aria-label="Close navigation"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div ref={workspaceSwitcherRef} className="px-3 pt-3 shrink-0 relative">
+        <div ref={workspaceSwitcherRef} className={`relative flex shrink-0 items-center gap-1 px-3 ${sidebarOpen ? 'h-16 justify-between' : 'flex-col pb-1 pt-3.5'}`}>
           <button
             type="button"
             onClick={() => setIsWorkspaceMenuOpen((prev) => !prev)}
-            className={`workspace-switcher-trigger group relative flex items-center border border-[#CBD5E1] bg-white text-left transition-all duration-200 hover:border-slate-300 hover:bg-slate-50 ${
-              sidebarOpen ? 'justify-between gap-2 px-2 w-full' : 'justify-center px-2 w-full'
-            }`}
-            aria-label="Switch workspace"
+            className={`flex min-w-0 items-center gap-2 rounded-lg p-1.5 text-left transition-colors hover:bg-chip ${sidebarOpen ? 'flex-1' : ''}`}
+            aria-label={`Switch workspace, now ${currentWorkspace?.name ?? 'none'}`}
             aria-expanded={isWorkspaceMenuOpen}
+            title={currentWorkspace?.name}
           >
-            <span className="flex min-w-0 items-center gap-2.5 max-w-full">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F5C518]/20 text-slate-800">
-                <Clapperboard className="h-3.5 w-3.5 stroke-[2.2]" />
-              </span>
-
-              {sidebarOpen && (
-                <span className="min-w-0 truncate text-xs font-medium text-slate-800">
-                  {currentWorkspace?.name ?? 'Workspace'}
-                </span>
-              )}
-            </span>
-
+            <BrandLogo className="h-7 w-7 shrink-0 rounded-lg" imageClassName={`h-8 shrink-0 rounded-lg ${sidebarOpen ? 'w-auto max-w-16' : 'w-8'}`} iconClassName="h-4 w-4" />
             {sidebarOpen && (
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
-                  isWorkspaceMenuOpen ? 'rotate-180' : ''
-                }`}
-              />
+              <>
+                <span className="min-w-0 line-clamp-2 text-[15px] font-medium leading-[18px] tracking-[-.01em]">{currentWorkspace?.name ?? 'UniFlow'}</span>
+                <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-200 ${isWorkspaceMenuOpen ? 'rotate-180' : ''}`} />
+              </>
             )}
           </button>
 
+          <button type="button" onClick={toggleSidebar} className="hidden rounded-md p-2 text-muted transition-colors hover:bg-chip hover:text-ink lg:block" aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}>
+            <PanelLeft className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={() => setSidebarOpen(false)} className="rounded-md p-2 text-muted hover:bg-chip hover:text-ink lg:hidden" aria-label="Close navigation">
+            <X className="h-4 w-4" />
+          </button>
+
           {isWorkspaceMenuOpen && (
-            <div className={`workspace-switcher-menu absolute ${sidebarOpen ? 'left-0 right-0' : 'left-0 w-[220px]'} top-[calc(100%+6px)] z-[60] max-h-[min(60vh,360px)] overflow-y-auto border shadow-[0_12px_24px_rgba(15,23,42,0.14)]`}>
+            <div className={`workspace-switcher-menu absolute ${sidebarOpen ? 'inset-x-3 top-[calc(100%-4px)]' : 'left-3 top-14 w-[220px]'} z-[60] max-h-[min(60vh,360px)] overflow-y-auto border shadow-[0_12px_24px_rgba(15,23,42,0.14)]`}>
               {workspaces.map((workspace) => {
                 const isActive = workspace.id === activeWorkspaceId;
 
@@ -184,18 +181,18 @@ export const Sidebar: React.FC = () => {
                       setIsWorkspaceMenuOpen(false);
                     }}
                     className={`workspace-switcher-option flex w-full items-center gap-2.5 text-left transition-colors duration-200 ${
-                      isActive ? 'bg-amber-50 text-slate-900' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      isActive ? 'bg-chip text-slate-900' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                     }`}
                   >
-                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${isActive ? 'bg-[#F5C518]/25 text-slate-900' : 'bg-slate-100 text-slate-500'}`}>
-                      <Clapperboard className="h-3.5 w-3.5 stroke-[2.1]" />
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${isActive ? 'bg-primary text-on-primary' : 'bg-slate-100 text-slate-500'}`}>
+                      <span className="text-xs font-bold">{workspace.name.slice(0, 1).toUpperCase()}</span>
                     </span>
 
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                       {workspace.name}
                     </span>
 
-                    {isActive && <Check className="h-4 w-4 shrink-0 text-[#F5C518]" />}
+                    {isActive && <Check className="h-4 w-4 shrink-0 text-ink" />}
                   </button>
                 );
               })}
@@ -206,83 +203,37 @@ export const Sidebar: React.FC = () => {
                   setShowWorkspacePicker(true);
                   setIsWorkspaceMenuOpen(false);
                 }}
-                className="workspace-switcher-option flex w-full items-center gap-2.5 text-left text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                className="workspace-switcher-option flex w-full items-center gap-2.5 text-left text-[13px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
               >
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
                   <LayoutGrid className="h-3.5 w-3.5" />
                 </span>
-                <span className="truncate">All Workspaces</span>
+                <span className="truncate">All workspaces</span>
               </button>
             </div>
           )}
         </div>
 
-          <nav className="flex-1 overflow-y-auto px-3.5 py-3 space-y-5 no-scrollbar">
+        <nav className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-3 py-3">
           {navigationGroups.map((group) => (
-            <div key={group.groupTitle} className="space-y-1">
-              {sidebarOpen && (
-                <div className="px-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-                  {group.groupTitle}
-                </div>
-              )}
-
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id || (item.id === 'workspace' && activeTab === 'storyboard');
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      if (window.innerWidth < 1024) setSidebarOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all group relative ${
-                      isActive
-                        ? 'bg-slate-100 text-slate-900 font-semibold'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    }`}
-                    title={!sidebarOpen ? item.label : undefined}
-                  >
-                    <Icon
-                      className={`w-4 h-4 shrink-0 transition-transform ${
-                        isActive ? 'text-[#F5C518]' : 'text-slate-500 group-hover:text-slate-700'
-                      }`}
-                    />
-                    {sidebarOpen && <span className="truncate">{item.label}</span>}
-
-                    {item.badge && sidebarOpen && (
-                      <span className="ml-auto text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#F5C518]/15 text-slate-700 border border-[#F5C518]/20">
-                        {item.badge}
-                      </span>
-                    )}
-
-                    {item.badge && !sidebarOpen && (
-                      <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#F5C518]" />
-                    )}
-                  </button>
-                );
-              })}
+            <div key={group.groupTitle} className="space-y-0.5">
+              {sidebarOpen && <div className="px-3 pb-1.5 text-[13px] text-muted">{group.groupTitle}</div>}
+              {group.items.map((item) => navItem(item.id, item.label, item.icon, 'badge' in item ? item.badge : undefined))}
             </div>
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 px-2.5 py-2 border-t border-slate-200 bg-slate-50">
+        <div className="shrink-0 space-y-0.5 px-3 pb-4 pt-2">
+          {navItem('settings', 'Settings', Settings)}
           <button
+            type="button"
             onClick={logout}
-            className={`flex min-w-0 items-center gap-2 rounded-lg p-2 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 ${sidebarOpen ? 'flex-1' : 'w-full justify-center'}`}
+            className={`flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm text-slate-700 transition-colors hover:bg-rose-50 hover:text-rose-700 ${sidebarOpen ? '' : 'justify-center'}`}
             aria-label="Log out"
-            title="Log out"
+            title={sidebarOpen ? undefined : 'Log out'}
           >
-            <LogOut className="h-4 w-4 shrink-0" />
-            {sidebarOpen && <span className="truncate text-[11px] font-medium">Log out</span>}
-          </button>
-
-          <button
-            onClick={toggleSidebar}
-            className="hidden p-1.5 text-slate-500 hover:text-slate-700 hover:bg-slate-200 rounded-md transition-colors lg:block"
-            aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-          >
-            {sidebarOpen ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            <LogOut className="h-[17px] w-[17px] shrink-0" />
+            {sidebarOpen && <span>Log out</span>}
           </button>
         </div>
       </aside>

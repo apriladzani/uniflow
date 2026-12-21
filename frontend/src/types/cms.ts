@@ -178,6 +178,8 @@ export interface ActivityLog {
   badgeType?: 'info' | 'success' | 'warning' | 'alert';
 }
 
+export type AiProviderId = 'claude' | 'gemini';
+
 export interface CMSSettings {
   organizationName: string;
   timezone: string;
@@ -185,7 +187,10 @@ export interface CMSSettings {
   defaultWeeklyTarget: number;
   contentPillars: string[];
   platforms: PlatformType[];
+  aiProvider: AiProviderId;
+  /** Claude model. */
   aiModel: string;
+  geminiModel: string;
   aiDefaultTone: string;
 }
 

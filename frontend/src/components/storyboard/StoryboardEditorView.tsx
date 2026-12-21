@@ -1,25 +1,19 @@
 import React, { useState } from 'react';
 import {
-  Clapperboard,
-  Plus,
   Trash2,
   Copy,
   ArrowUp,
   ArrowDown,
-  Edit3,
-  Clock,
-  Eye,
-  Camera,
-  Layers,
-  FileVideo,
-  Check,
-  Sparkles,
+  X,
 } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { Scene } from '../../types/cms';
 import { SelectFootage } from './SelectFootage';
+import { Dialog, PageHeader, primaryButton, secondaryButton } from '../ui/Page';
 import ImportStoryboardModal, { type ImportMode } from './ImportStoryboardModal';
 import type { ParseOptions, ParsedScene } from './storyboardImport';
+
+const sceneAction = 'inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 font-medium text-muted transition-colors hover:bg-chip hover:text-ink disabled:opacity-30';
 
 // Must match the Camera Angle / Transition dropdowns in the scene form below.
 const CAMERA_ANGLE_OPTIONS: Scene['cameraAngle'][] = ['Wide Shot', 'Medium Shot', 'Close-Up', 'POV', 'Over the Shoulder', 'Drone / High Angle'];
@@ -91,7 +85,6 @@ export const StoryboardEditorView: React.FC = () => {
   const scenes = activeContent.scenes;
   const totalDuration = scenes.reduce((acc, sc) => acc + (sc.durationSeconds || 0), 0);
   const completedScenes = scenes.filter((scene) => scene.isCompleted).length;
-  const completionPercent = scenes.length ? Math.round((completedScenes / scenes.length) * 100) : 0;
 
   const importOptions: ParseOptions = {
     cameraAngles: CAMERA_ANGLE_OPTIONS,
@@ -121,8 +114,8 @@ export const StoryboardEditorView: React.FC = () => {
     const saved = mode === 'replace'
       ? await reorderScenes(activeContent.id, imported.map((scene) => ({ ...scene, id: '', sceneNumber: 0 })))
       : await appendScenes(activeContent, imported);
-    if (!saved) throw new Error('Scene gagal disimpan. Coba lagi.');
-    showToast('success', 'Storyboard imported', `${imported.length} scene berhasil diimport.`);
+    if (!saved) throw new Error('The scenes could not be saved. Try again.');
+    showToast('success', 'Storyboard imported', `${imported.length} ${imported.length === 1 ? 'scene was' : 'scenes were'} added.`);
   };
 
   const handleMoveUp = async (index: number) => {
@@ -131,7 +124,7 @@ export const StoryboardEditorView: React.FC = () => {
     const temp = newScenes[index - 1];
     newScenes[index - 1] = newScenes[index];
     newScenes[index] = temp;
-    if (await reorderScenes(activeContent.id, newScenes)) showToast('info', 'Order Updated', `Scene #${index + 1} moved up.`);
+    if (await reorderScenes(activeContent.id, newScenes)) showToast('info', 'Scene moved', `Scene ${index + 1} is one place earlier.`);
   };
 
   const handleMoveDown = async (index: number) => {
@@ -140,7 +133,7 @@ export const StoryboardEditorView: React.FC = () => {
     const temp = newScenes[index + 1];
     newScenes[index + 1] = newScenes[index];
     newScenes[index] = temp;
-    if (await reorderScenes(activeContent.id, newScenes)) showToast('info', 'Order Updated', `Scene #${index + 1} moved down.`);
+    if (await reorderScenes(activeContent.id, newScenes)) showToast('info', 'Scene moved', `Scene ${index + 1} is one place later.`);
   };
 
   const handleSaveScene = async (e: React.FormEvent) => {
@@ -187,7 +180,10 @@ export const StoryboardEditorView: React.FC = () => {
       setShowAddModal(false);
     }
 
-    // Reset
+    resetForm();
+  };
+
+  const resetForm = () => {
     setTitle('');
     setDuration(5);
     setVisualDirection('');
@@ -199,6 +195,12 @@ export const StoryboardEditorView: React.FC = () => {
     setFootageRef('');
     setEditorNotes('');
     setAssignedMemberId('');
+  };
+
+  const openAddModal = () => {
+    setEditingScene(null);
+    resetForm();
+    setShowAddModal(true);
   };
 
   const openEditModal = (scene: Scene) => {
@@ -220,291 +222,130 @@ export const StoryboardEditorView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Header bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Storyboard Studio
-            </span>
-            <span className="text-slate-300">·</span>
-            <span className="text-xs font-mono font-bold text-slate-900 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-              Total Duration: {totalDuration} Seconds ({Math.floor(totalDuration / 60)}m {totalDuration % 60}s)
-            </span>
-            <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-              Scenes complete: {completedScenes}/{scenes.length}
-            </span>
-            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200" aria-label={`Storyboard ${completionPercent}% complete`}>
-              <div className="h-full rounded-full bg-[#F5C518] transition-all" style={{ width: `${completionPercent}%` }} />
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <h2 className="text-lg font-bold text-slate-900">
-              {activeContent.title}
-            </h2>
-          </div>
-        </div>
+      <PageHeader
+        title="Storyboard"
+        detail={scenes.length ? `${scenes.length} ${scenes.length === 1 ? 'scene' : 'scenes'}, ${Math.floor(totalDuration / 60)}m ${totalDuration % 60}s. ${completedScenes} complete.` : 'No scenes yet'}
+      >
+        <button type="button" onClick={() => setShowImportModal(true)} className={secondaryButton}>Import from AI</button>
+        <button type="button" onClick={openAddModal} className={primaryButton}>Add scene</button>
+      </PageHeader>
 
-        <div className="flex items-center gap-2 self-start md:self-auto">
-        <button
-          onClick={() => setShowImportModal(true)}
-          className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-all whitespace-nowrap"
-        >
-          <Sparkles className="w-4 h-4 text-[#E5B510]" />
-          <span>Import dari AI</span>
-        </button>
-        <button
-          onClick={() => {
-            setEditingScene(null);
-            setTitle('');
-            setDuration(5);
-            setVisualDirection('');
-            setARollDirection('');
-            setBRollDirection('');
-            setFootageReferences({});
-            setVoiceOver('');
-            setOnScreenText('');
-            setAssignedMemberId('');
-            setShowAddModal(true);
-          }}
-          className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#111827] bg-[#F5C518] hover:bg-[#E5B510] active:scale-98 rounded-lg shadow-xs transition-all whitespace-nowrap"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Scene</span>
-        </button>
-        </div>
-      </div>
-
-      {/* Storyboard timeline scenes cards */}
-      <div className="space-y-3">
-        {scenes.map((scene, index) => (
-          <div
-            key={scene.id}
-            className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:border-slate-300 transition-all flex flex-col lg:flex-row gap-4"
-          >
-            {/* Left badge & order controls */}
-            <div className="flex lg:flex-col items-center justify-between lg:justify-center gap-2 lg:w-16 border-b lg:border-b-0 lg:border-r border-slate-100 pb-2 lg:pb-0 lg:pr-3">
-              <div className="w-9 h-9 rounded-xl bg-slate-900 text-[#F5C518] font-black text-sm flex items-center justify-center font-mono">
-                #{scene.sceneNumber}
-              </div>
-
-              <div className="flex lg:flex-col items-center gap-1">
-                <button
-                  disabled={index === 0}
-                  onClick={() => handleMoveUp(index)}
-                  className="p-1 hover:bg-slate-100 rounded text-slate-500 disabled:opacity-20"
-                  title="Move Up"
-                >
-                  <ArrowUp className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  disabled={index === scenes.length - 1}
-                  onClick={() => handleMoveDown(index)}
-                  className="p-1 hover:bg-slate-100 rounded text-slate-500 disabled:opacity-20"
-                  title="Move Down"
-                >
-                  <ArrowDown className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Scene details */}
-            <div className="flex-1 min-w-0 space-y-2.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900">{scene.title}</h3>
-                  <span className="font-mono tabular-nums text-slate-600 bg-slate-100 px-2 py-0.5 rounded font-semibold text-[11px] flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-slate-400" />
-                    {scene.durationSeconds}s
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                  <label className={`flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold cursor-pointer ${scene.isCompleted ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-50 text-slate-600'}`}>
+      {scenes.length === 0 ? (
+        <p className="rounded-xl bg-surface shadow-card px-5 py-10 text-[13px] text-muted">
+          Add the first scene, or import a storyboard you wrote with an AI tool.
+        </p>
+      ) : (
+        <ol className="divide-y divide-line rounded-xl bg-surface shadow-card">
+          {scenes.map((scene, index) => {
+            const assignee = members.find((member) => member.id === scene.assignedMemberId)?.name;
+            const directions = [
+              { label: 'Main visual', text: scene.visualDirection, footage: scene.footageReferences?.mainVisual },
+              { label: 'A-roll', text: scene.aRollDirection, footage: scene.footageReferences?.aRoll },
+              { label: 'B-roll', text: scene.bRollDirection, footage: scene.footageReferences?.bRoll },
+              { label: 'Voice-over', text: scene.voiceOver },
+              { label: 'On-screen text', text: scene.onScreenText },
+              { label: 'Notes for the editor', text: scene.editorNotes },
+            ].filter((item) => item.text || item.footage);
+            return (
+              <li key={scene.id} className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                  <div className="min-w-0">
+                    <h3 className="text-[15px] font-semibold text-ink">{scene.sceneNumber}. {scene.title}</h3>
+                    <p className="mt-0.5 text-[13px] text-muted">
+                      {[`${scene.durationSeconds}s`, scene.cameraAngle, `${scene.transition} transition`, assignee || 'Unassigned'].join(', ')}
+                    </p>
+                  </div>
+                  <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
                     <input
                       type="checkbox"
                       checked={Boolean(scene.isCompleted)}
                       onChange={(event) => updateScene(activeContent.id, scene.id, { isCompleted: event.target.checked })}
-                      aria-label={`Mark scene ${scene.sceneNumber} complete`}
-                      className="h-4 w-4 rounded border-slate-300 accent-[#F5C518]"
+                      aria-label={`Scene ${scene.sceneNumber} complete`}
+                      className="h-4 w-4 accent-primary"
                     />
-                    {scene.isCompleted ? 'Complete' : 'Mark complete'}
+                    Complete
                   </label>
-                  <span className="flex items-center gap-1 font-medium bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                    <Camera className="w-3 h-3 text-slate-400" />
-                    {scene.cameraAngle}
-                  </span>
-                  <span className="flex items-center gap-1 font-medium bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                    <Layers className="w-3 h-3 text-slate-400" />
-                    Transition: {scene.transition}
-                  </span>
                 </div>
-              </div>
-
-              {/* Grid: Visual, A-Roll, B-Roll, VO, On-Screen Text */}
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
-                <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                    Main Visual Direction
-                  </span>
-                  <p className="text-slate-800 leading-relaxed">{scene.visualDirection}</p>
-                  {scene.footageReferences?.mainVisual && <p className="mt-1 truncate text-[10px] text-slate-500">Footage: {scene.footageReferences.mainVisual}</p>}
+                <dl className="mt-4 grid gap-x-8 gap-y-4 text-[13px] leading-5 md:grid-cols-2 xl:grid-cols-3">
+                  {directions.map((item) => (
+                    <div key={item.label} className="min-w-0">
+                      <dt className="text-muted">{item.label}</dt>
+                      <dd className="mt-0.5 whitespace-pre-line break-words text-ink">
+                        {item.text}
+                        {item.footage && <span className="block truncate text-xs text-muted">Footage: {item.footage}</span>}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="-ml-2 mt-4 flex flex-wrap items-center gap-1 text-[13px]">
+                  <button type="button" onClick={() => openEditModal(scene)} className={sceneAction}>Edit</button>
+                  <button type="button" onClick={() => setPreviewScene(scene)} className={sceneAction}>Preview</button>
+                  <button type="button" onClick={() => duplicateScene(activeContent.id, scene.id)} className={sceneAction}><Copy className="h-3.5 w-3.5" />Duplicate</button>
+                  <button type="button" disabled={index === 0} onClick={() => handleMoveUp(index)} aria-label={`Move scene ${scene.sceneNumber} up`} title="Move up" className={sceneAction}><ArrowUp className="h-4 w-4" /></button>
+                  <button type="button" disabled={index === scenes.length - 1} onClick={() => handleMoveDown(index)} aria-label={`Move scene ${scene.sceneNumber} down`} title="Move down" className={sceneAction}><ArrowDown className="h-4 w-4" /></button>
+                  <button
+                    type="button"
+                    onClick={() => { if (confirm(`Delete scene ${scene.sceneNumber}?`)) deleteScene(activeContent.id, scene.id); }}
+                    className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 font-medium text-rose-700 hover:bg-rose-50"
+                  ><Trash2 className="h-3.5 w-3.5" />Delete</button>
                 </div>
-
-                <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">A-Roll</span>
-                  <p className="text-slate-800 leading-relaxed">{scene.aRollDirection || '—'}</p>
-                  {scene.footageReferences?.aRoll && <p className="mt-1 truncate text-[10px] text-slate-500">Footage: {scene.footageReferences.aRoll}</p>}
-                </div>
-
-                <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">B-Roll</span>
-                  <p className="text-slate-800 leading-relaxed">{scene.bRollDirection || '—'}</p>
-                  {scene.footageReferences?.bRoll && <p className="mt-1 truncate text-[10px] text-slate-500">Footage: {scene.footageReferences.bRoll}</p>}
-                </div>
-
-                <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                    Voice-Over / Dialogue
-                  </span>
-                  <p className="text-slate-700 italic font-serif leading-relaxed">
-                    {scene.voiceOver || '(No voice-over dialogue)'}
-                  </p>
-                </div>
-
-                <div className="p-3 bg-amber-50/30 rounded-xl border border-amber-100/60">
-                  <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider block mb-1">
-                    On-Screen Text & Notes
-                  </span>
-                  <p className="text-amber-900 font-semibold mb-1">
-                    {scene.onScreenText || '—'}
-                  </p>
-                  {scene.editorNotes && (
-                    <p className="text-slate-500 text-[11px] italic">
-                      Note: {scene.editorNotes}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                <span className="font-bold uppercase tracking-wide text-slate-400">Assigned to</span>
-                <span className="font-semibold text-slate-700">
-                  {members.find((member) => member.id === scene.assignedMemberId)?.name || 'Unassigned'}
-                </span>
-              </div>
-            </div>
-
-            {/* Right action buttons */}
-            <div className="flex lg:flex-col items-center justify-end gap-1.5 lg:w-28 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
-              <button
-                onClick={() => setPreviewScene(scene)}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 rounded-lg w-full justify-center transition-colors"
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>Preview</span>
-              </button>
-              <button
-                onClick={() => openEditModal(scene)}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 rounded-lg w-full justify-center transition-colors"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Edit</span>
-              </button>
-              <button
-                onClick={() => duplicateScene(activeContent.id, scene.id)}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 rounded-lg w-full justify-center transition-colors"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>Duplicate</span>
-              </button>
-              <button
-                onClick={() => {
-                  if (confirm(`Delete Scene #${scene.sceneNumber}?`)) {
-                    deleteScene(activeContent.id, scene.id);
-                  }
-                }}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-rose-600 hover:bg-rose-50 rounded-lg w-full justify-center transition-colors"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete</span>
-              </button>
-            </div>
-          </div>
-        ))}
-
-        {scenes.length === 0 && (
-          <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
-            <Clapperboard className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-slate-800">Storyboard is Empty</h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Design scene sequencing, dialogue audio cues, and director visual instructions
-            </p>
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="mt-4 px-4 py-2 bg-[#F5C518] hover:bg-[#E5B510] text-[#111827] text-xs font-bold rounded-lg shadow-xs"
-            >
-              + Add First Scene
-            </button>
-            <button
-              onClick={() => setShowImportModal(true)}
-              className="mt-4 ml-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg"
-            >
-              ✨ Import dari AI
-            </button>
-          </div>
-        )}
-      </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       {/* Modal Add / Edit Scene */}
       {(showAddModal || editingScene) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/50">
-              <h3 className="text-sm font-bold text-slate-900">
-                {editingScene ? `Edit Scene #${editingScene.sceneNumber}` : 'Add New Storyboard Scene'}
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+          <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-surface shadow-xl">
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <h3 className="text-base font-semibold text-ink">
+                {editingScene ? `Edit scene ${editingScene.sceneNumber}` : 'Add a scene'}
               </h3>
               <button
                 onClick={() => {
                   setShowAddModal(false);
                   setEditingScene(null);
                 }}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="Close"
+                className="rounded-md p-1.5 text-muted hover:bg-chip hover:text-ink"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveScene} className="flex-1 overflow-y-auto p-6 space-y-3.5 text-xs">
+            <form onSubmit={handleSaveScene} className="flex-1 overflow-y-auto space-y-4 p-5 text-[13px]">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Scene Title</label>
+                <label className="mb-1 block text-[13px] font-medium text-ink">Title</label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Scene 2 - Salary Tracer Study Infographic"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900"
+                  placeholder="For example, Salary infographic"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Duration (Seconds)</label>
+                  <label className="mb-1 block text-[13px] font-medium text-ink">Length in seconds</label>
                   <input
                     type="number"
                     min="1"
                     max="180"
                     value={duration}
                     onChange={(e) => setDuration(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-900"
+                    className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Camera Angle</label>
+                  <label className="mb-1 block text-[13px] font-medium text-ink">Camera angle</label>
                   <select
                     value={cameraAngle}
                     onChange={(e) => setCameraAngle(e.target.value as any)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900"
+                    className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50"
                   >
                     <option value="Wide Shot">Wide Shot</option>
                     <option value="Medium Shot">Medium Shot</option>
@@ -515,11 +356,11 @@ export const StoryboardEditorView: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Transition</label>
+                  <label className="mb-1 block text-[13px] font-medium text-ink">Transition</label>
                   <select
                     value={transition}
                     onChange={(e) => setTransition(e.target.value as any)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900"
+                    className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50"
                   >
                     <option value="Cut">Cut</option>
                     <option value="Dissolve">Dissolve</option>
@@ -531,106 +372,106 @@ export const StoryboardEditorView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Assigned Member</label>
+                <label className="mb-1 block text-[13px] font-medium text-ink">Assigned to</label>
                 <select
                   value={assignedMemberId}
                   onChange={(event) => setAssignedMemberId(event.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50"
                 >
                   <option value="">Unassigned</option>
                   {members.filter((member) => member.active).map((member) => (
-                    <option key={member.id} value={member.id}>{member.name} · {member.role}</option>
+                    <option key={member.id} value={member.id}>{member.name}, {member.role}</option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Main Visual Direction & Blocking</label>
+                <label className="mb-1 block text-[13px] font-medium text-ink">Main visual</label>
                 <textarea
                   rows={2}
                   required
                   value={visualDirection}
                   onChange={(e) => setVisualDirection(e.target.value)}
-                  placeholder="Composition details, presenter movement, props..."
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900"
+                  placeholder="Framing, movement and props"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
                 <SelectFootage key={`${editingScene?.id || 'new'}-main_visual`} label="Main Visual Direction" workspaceId={activeWorkspaceId} contentId={activeContent.id} sceneId={editingScene?.id} section="main_visual" linkedAssets={editingScene?.footageAssets?.mainVisual} />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">A-Roll Direction</label>
-                <textarea rows={2} value={aRollDirection} onChange={(e) => setARollDirection(e.target.value)} placeholder="Presenter or interview footage direction..." className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900" />
+                <label className="mb-1 block text-[13px] font-medium text-ink">A-roll</label>
+                <textarea rows={2} value={aRollDirection} onChange={(e) => setARollDirection(e.target.value)} placeholder="Presenter or interview footage" className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50" />
                 <SelectFootage key={`${editingScene?.id || 'new'}-a_roll`} label="A-Roll" workspaceId={activeWorkspaceId} contentId={activeContent.id} sceneId={editingScene?.id} section="a_roll" linkedAssets={editingScene?.footageAssets?.aRoll} />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">B-Roll Direction</label>
-                <textarea rows={2} value={bRollDirection} onChange={(e) => setBRollDirection(e.target.value)} placeholder="Supporting cutaway footage direction..." className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900" />
+                <label className="mb-1 block text-[13px] font-medium text-ink">B-roll</label>
+                <textarea rows={2} value={bRollDirection} onChange={(e) => setBRollDirection(e.target.value)} placeholder="Supporting cutaway footage" className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50" />
                 <SelectFootage key={`${editingScene?.id || 'new'}-b_roll`} label="B-Roll" workspaceId={activeWorkspaceId} contentId={activeContent.id} sceneId={editingScene?.id} section="b_roll" linkedAssets={editingScene?.footageAssets?.bRoll} />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Voice-Over / Audio Narration</label>
+                <label className="mb-1 block text-[13px] font-medium text-ink">Voice-over</label>
                 <textarea
                   rows={2}
                   value={voiceOver}
                   onChange={(e) => setVoiceOver(e.target.value)}
-                  placeholder="Dialogue or voice-over spoken during this scene..."
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900"
+                  placeholder="What is said during this scene"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">On-Screen Text (Overlay)</label>
+                  <label className="mb-1 block text-[13px] font-medium text-ink">On-screen text</label>
                   <input
                     type="text"
                     value={onScreenText}
                     onChange={(e) => setOnScreenText(e.target.value)}
-                    placeholder="e.g., TIP 1: CHECK TRACER STUDY"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900"
+                    placeholder="Text shown on the video"
+                    className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Legacy Footage Note</label>
+                  <label className="mb-1 block text-[13px] font-medium text-ink">Footage note</label>
                   <input
                     type="text"
                     value={footageRef}
                     onChange={(e) => setFootageRef(e.target.value)}
-                    placeholder="e.g., Campus Rectorate 4K (med-1)"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900"
+                    placeholder="Where to find the footage"
+                    className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Editor Notes</label>
+                <label className="mb-1 block text-[13px] font-medium text-ink">Notes for the editor</label>
                 <input
                   type="text"
                   value={editorNotes}
                   onChange={(e) => setEditorNotes(e.target.value)}
-                  placeholder="e.g., Add subtle ding sound effect when point appears, yellow text #F5C518"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900"
+                  placeholder="Sound, timing or text style"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
+              <div className="flex justify-end gap-2 border-t border-line pt-4">
                 <button
                   type="button"
                   onClick={() => {
                     setShowAddModal(false);
                     setEditingScene(null);
                   }}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg"
+                  className={secondaryButton}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#F5C518] hover:bg-[#E5B510] text-[#111827] font-bold rounded-lg shadow-xs"
+                  className={primaryButton}
                 >
-                  {editingScene ? 'Save Changes' : 'Add Scene'}
+                  {editingScene ? 'Save scene' : 'Add scene'}
                 </button>
               </div>
             </form>
@@ -638,56 +479,19 @@ export const StoryboardEditorView: React.FC = () => {
         </div>
       )}
 
-      {/* Preview Scene Dialog */}
       {previewScene && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-[#111827] text-white rounded-2xl max-w-lg w-full p-6 border border-slate-800 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <span className="text-xs font-mono font-bold text-[#F5C518]">
-                SCENE PREVIEW #{previewScene.sceneNumber} · {previewScene.durationSeconds} SECONDS
-              </span>
-              <button onClick={() => setPreviewScene(null)} className="text-slate-400 hover:text-white">
-                ✕
-              </button>
-            </div>
-
-            {/* Video frame simulator */}
-            <div className="aspect-video bg-black rounded-xl border border-slate-800 flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
-              <div className="absolute top-3 left-3 bg-red-600 text-white text-[10px] font-mono font-bold px-2 py-0.5 rounded">
-                REC 00:0{previewScene.durationSeconds}
-              </div>
-              <div className="absolute top-3 right-3 text-[11px] font-mono text-slate-400">
-                {previewScene.cameraAngle}
-              </div>
-
-              <Clapperboard className="w-12 h-12 text-[#F5C518]/60 mb-2" />
-              <h4 className="text-sm font-bold text-white mb-1">{previewScene.title}</h4>
-              <p className="text-xs text-slate-300 max-w-xs">{previewScene.visualDirection}</p>
-              {(previewScene.aRollDirection || previewScene.bRollDirection) && <div className="mt-3 grid grid-cols-2 gap-2 text-left text-[11px] text-slate-300">
-                <p><span className="block font-bold text-slate-500">A-ROLL</span>{previewScene.aRollDirection || '—'}</p>
-                <p><span className="block font-bold text-slate-500">B-ROLL</span>{previewScene.bRollDirection || '—'}</p>
-              </div>}
-
-              {previewScene.onScreenText && (
-                <div className="mt-3 bg-[#F5C518] text-[#111827] px-3 py-1 rounded text-xs font-black shadow-md">
-                  {previewScene.onScreenText}
-                </div>
-              )}
-            </div>
-
-            <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 text-xs text-slate-300">
-              <span className="text-slate-500 font-semibold text-[10px] block mb-1">AUDIO NARRATION:</span>
-              <p className="italic">{previewScene.voiceOver || '(No voice-over dialogue)'}</p>
-            </div>
-
-            <button
-              onClick={() => setPreviewScene(null)}
-              className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-xs font-semibold rounded-lg"
-            >
-              Close Preview
-            </button>
+        <Dialog title={`Scene ${previewScene.sceneNumber}: ${previewScene.title}`} onClose={() => setPreviewScene(null)}>
+          <div className="flex aspect-video flex-col justify-end rounded-lg bg-[#0b0f17] p-5 text-center">
+            <p className="my-auto text-sm leading-6 text-[#e2e8f0]">{previewScene.visualDirection}</p>
+            {previewScene.onScreenText && <p className="text-base font-bold text-[#ffffff]">{previewScene.onScreenText}</p>}
           </div>
-        </div>
+          <p className="mt-2 text-[13px] text-muted">{previewScene.durationSeconds}s, {previewScene.cameraAngle}, {previewScene.transition} transition</p>
+          <dl className="mt-4 space-y-3 text-[13px] leading-5">
+            {([['Voice-over', previewScene.voiceOver], ['A-roll', previewScene.aRollDirection], ['B-roll', previewScene.bRollDirection]] as const)
+              .filter(([, text]) => text)
+              .map(([label, text]) => <div key={label}><dt className="text-muted">{label}</dt><dd className="mt-0.5 text-ink">{text}</dd></div>)}
+          </dl>
+        </Dialog>
       )}
 
       <ImportStoryboardModal

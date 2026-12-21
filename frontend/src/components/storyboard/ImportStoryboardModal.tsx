@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { X } from 'lucide-react';
 import {
   buildAiPrompt,
   parseStoryboardText,
@@ -93,32 +94,32 @@ export default function ImportStoryboardModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="import-storyboard-title" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-surface shadow-xl">
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-100 px-7 py-5">
+        <div className="flex items-start justify-between border-b border-slate-100 px-5 py-5">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Import Storyboard dari AI</h2>
+            <h2 id="import-storyboard-title" className="text-base font-semibold text-ink">Impor storyboard dari AI</h2>
             <p className="mt-0.5 text-sm text-slate-500">
-              Paste hasil dari ChatGPT / Claude / Gemini, otomatis dipecah jadi Scene 1, 2, 3…
+              Tempel jawaban dari ChatGPT, Claude, atau Gemini. Teksnya otomatis dibagi per scene.
             </p>
           </div>
           <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" aria-label="Tutup">
-            ✕
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-2 px-7 pt-4">
+        <div className="flex gap-2 px-5 pt-4">
           {([
-            ["prompt", "1. Salin Prompt untuk AI"],
-            ["paste", "2. Paste Hasil AI"],
+            ["prompt", "Salin prompt"],
+            ["paste", "Tempel hasil AI"],
           ] as const).map(([k, label]) => (
             <button
               key={k}
               onClick={() => setStep(k)}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                step === k ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                step === k ? "bg-chip text-ink" : "text-slate-600 hover:bg-slate-100"
               }`}
             >
               {label}
@@ -126,28 +127,28 @@ export default function ImportStoryboardModal({
           ))}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-7 py-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
           {step === "prompt" ? (
             <div className="space-y-3">
               <p className="text-sm text-slate-600">
                 Salin prompt ini ke AI favoritmu supaya hasilnya keluar dengan format yang pasti terbaca. Format lain
                 (tabel, JSON, atau teks bebas berlabel) juga tetap bisa dicoba.
               </p>
-              <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-2xl border border-slate-200 bg-slate-50 p-4 text-[13px] leading-relaxed text-slate-700">
+              <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-4 text-[13px] leading-relaxed text-slate-700">
                 {prompt}
               </pre>
               <div className="flex gap-2">
                 <button
                   onClick={copyPrompt}
-                  className="rounded-xl bg-yellow-400 px-5 py-2.5 text-sm font-semibold text-slate-900 hover:bg-yellow-300"
+                  className="rounded-lg bg-action px-3.5 py-2 text-[13px] font-semibold text-on-action hover:bg-action-hover"
                 >
-                  {copied ? "✓ Tersalin" : "Salin Prompt"}
+                  {copied ? "Tersalin" : "Salin prompt"}
                 </button>
                 <button
                   onClick={() => setStep("paste")}
-                  className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+                  className="rounded-lg bg-slate-100 px-3.5 py-2 text-[13px] font-semibold text-slate-700 hover:bg-slate-200"
                 >
-                  Lanjut paste hasil →
+                  Tempel hasil AI
                 </button>
               </div>
             </div>
@@ -155,39 +156,37 @@ export default function ImportStoryboardModal({
             <div className="grid gap-5 lg:grid-cols-[1fr_1.15fr]">
               {/* Input */}
               <div className="flex flex-col">
-                <label className="mb-1.5 text-sm font-semibold text-slate-700">Teks storyboard dari AI</label>
+                <label htmlFor="import-text" className="mb-1.5 text-sm font-semibold text-slate-700">Teks storyboard dari AI</label>
                 <textarea
+                  id="import-text"
                   value={text}
                   onChange={(e) => {
                     setText(e.target.value);
                     setExcluded(new Set());
                   }}
                   placeholder={"SCENE 1: Hook\nDuration: 5\nCamera Angle: Close-Up\nTransition: Cut\nVisual Direction: ...\nVoice-Over: ...\n\nSCENE 2: ..."}
-                  className="min-h-[420px] flex-1 resize-none rounded-2xl border border-slate-200 p-4 font-mono text-[13px] leading-relaxed text-slate-800 outline-none placeholder:text-slate-400 focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100"
+                  className="min-h-[420px] flex-1 resize-none rounded-lg border border-slate-200 p-4 text-[13px] leading-relaxed text-slate-800 outline-none placeholder:text-slate-400 focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100"
                 />
               </div>
 
               {/* Preview */}
               <div className="flex min-h-0 flex-col">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-slate-700">Preview</span>
+                  <span className="text-sm font-semibold text-slate-700">Hasil</span>
                   {result.scenes.length > 0 && (
                     <>
-                      <span className="rounded-lg border border-yellow-300 bg-yellow-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
-                        {selected.length} scene · {total} detik ({fmt(total)})
-                      </span>
-                      <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
-                        format: {result.format}
+                      <span className="text-[13px] text-muted">
+                        {selected.length} scene dipilih, total {fmt(total)}
                       </span>
                     </>
                   )}
                 </div>
 
                 {result.scenes.length === 0 ? (
-                  <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-400">
+                  <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 p-8 text-center text-sm text-slate-400">
                     {text.trim()
                       ? result.warnings[0]?.message
-                      : "Scene akan muncul di sini setelah kamu paste teks dari AI."}
+                      : "Scene akan muncul di sini setelah kamu menempel teks dari AI."}
                   </div>
                 ) : (
                   <div className="space-y-2 overflow-y-auto pr-1">
@@ -198,7 +197,7 @@ export default function ImportStoryboardModal({
                       return (
                         <div
                           key={s.order}
-                          className={`rounded-2xl border p-3.5 transition ${
+                          className={`rounded-lg border p-3.5 transition ${
                             off ? "border-slate-100 bg-slate-50 opacity-50" : "border-slate-200 bg-white"
                           }`}
                         >
@@ -207,37 +206,33 @@ export default function ImportStoryboardModal({
                               type="checkbox"
                               checked={!off}
                               onChange={() => toggle(s.order)}
-                              className="mt-1 h-4 w-4 accent-yellow-400"
+                              className="mt-1 h-4 w-4 accent-primary"
                             />
                             <button className="min-w-0 flex-1 text-left" onClick={() => setExpanded(isOpen ? null : s.order)}>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="truncate font-semibold text-slate-900">{s.title}</span>
-                                <span className="shrink-0 font-mono text-xs text-slate-500">{s.durationSeconds}s</span>
+                                <span className="shrink-0 text-[13px] tabular-nums text-slate-500">{s.durationSeconds} detik</span>
                               </div>
-                              <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
-                                <Chip>{s.cameraAngle}</Chip>
-                                <Chip>{s.transition}</Chip>
-                                {s.assignedMemberName && <Chip>👤 {s.assignedMemberName}</Chip>}
-                                {warns.length > 0 && (
-                                  <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-amber-700">⚠ {warns.length}</span>
-                                )}
+                              <div className="mt-0.5 text-[13px] text-muted">
+                                {[s.cameraAngle, s.transition, s.assignedMemberName].filter(Boolean).join(', ')}
+                                {warns.length > 0 && <span className="block text-amber-700">{warns.length} hal perlu dicek</span>}
                               </div>
                               {!isOpen && (s.voiceOver || s.visualDirection) && (
-                                <p className="mt-1.5 line-clamp-2 text-xs text-slate-500">{s.voiceOver || s.visualDirection}</p>
+                                <p className="mt-1.5 line-clamp-2 text-[13px] text-slate-500">{s.voiceOver || s.visualDirection}</p>
                               )}
                             </button>
                           </div>
                           {isOpen && (
-                            <dl className="mt-3 space-y-2 border-t border-slate-100 pt-3 pl-7 text-xs">
-                              <Field label="Main Visual Direction & Blocking" v={s.visualDirection} />
-                              <Field label="A-Roll Direction" v={s.aRollDirection} />
-                              <Field label="B-Roll Direction" v={s.bRollDirection} />
-                              <Field label="Voice-Over / Audio Narration" v={s.voiceOver} />
-                              <Field label="On-Screen Text" v={s.onScreenText} />
-                              <Field label="Legacy Footage Note" v={s.legacyFootageNote} />
-                              <Field label="Editor Notes" v={s.editorNotes} />
+                            <dl className="mt-3 space-y-2 border-t border-slate-100 pt-3 pl-7 text-[13px]">
+                              <Field label="Visual" v={s.visualDirection} />
+                              <Field label="A-roll" v={s.aRollDirection} />
+                              <Field label="B-roll" v={s.bRollDirection} />
+                              <Field label="Voice-over" v={s.voiceOver} />
+                              <Field label="Teks di layar" v={s.onScreenText} />
+                              <Field label="Catatan footage lama" v={s.legacyFootageNote} />
+                              <Field label="Catatan editor" v={s.editorNotes} />
                               {warns.map((w, i) => (
-                                <p key={i} className="rounded-lg bg-amber-50 px-2 py-1 text-amber-700">⚠ {w.message}</p>
+                                <p key={i} className="rounded-lg bg-amber-50 px-2 py-1 text-amber-700">{w.message}</p>
                               ))}
                             </dl>
                           )}
@@ -252,16 +247,16 @@ export default function ImportStoryboardModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-7 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
           <div className="flex items-center gap-4 text-sm text-slate-600">
             {existingSceneCount > 0 && (
               <>
                 <label className="flex items-center gap-1.5">
-                  <input type="radio" checked={mode === "append"} onChange={() => setMode("append")} className="accent-yellow-400" />
+                  <input type="radio" checked={mode === "append"} onChange={() => setMode("append")} className="accent-primary" />
                   Tambahkan setelah {existingSceneCount} scene
                 </label>
                 <label className="flex items-center gap-1.5">
-                  <input type="radio" checked={mode === "replace"} onChange={() => setMode("replace")} className="accent-yellow-400" />
+                  <input type="radio" checked={mode === "replace"} onChange={() => setMode("replace")} className="accent-primary" />
                   Ganti semua scene
                 </label>
               </>
@@ -269,25 +264,21 @@ export default function ImportStoryboardModal({
             {error && <span className="text-red-600">{error}</span>}
           </div>
           <div className="flex gap-2">
-            <button onClick={onClose} className="rounded-xl px-5 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
-              Cancel
+            <button onClick={onClose} className="rounded-lg px-3.5 py-2 text-[13px] font-medium text-slate-600 hover:bg-slate-100">
+              Batal
             </button>
             <button
               disabled={!selected.length || saving}
               onClick={submit}
-              className="rounded-xl bg-yellow-400 px-5 py-2.5 text-sm font-semibold text-slate-900 hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg bg-action px-3.5 py-2 text-[13px] font-semibold text-on-action hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {saving ? "Menyimpan…" : `Import ${selected.length || ""} Scene`}
+              {saving ? "Menyimpan…" : selected.length ? `Impor ${selected.length} scene` : "Impor scene"}
             </button>
           </div>
         </div>
       </div>
     </div>
   );
-}
-
-function Chip({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600">{children}</span>;
 }
 
 function Field({ label, v }: { label: string; v: string }) {

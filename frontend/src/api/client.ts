@@ -20,6 +20,9 @@ export function apiUrl(path: string): string {
   return `${apiBaseUrl}${path}`;
 }
 
+/** Uploaded photos are stored as "/api/…"; point them at the configured API server. */
+export const avatarSrc = (url: string): string => (url.startsWith('/api/') ? apiUrl(url.slice(4)) : url);
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (path.startsWith('/workspaces//')) {
     throw new ApiError(400, 'WORKSPACE_REQUIRED', 'Select a workspace before using this feature.');
@@ -35,4 +38,26 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new ApiError(response.status, payload.error || 'REQUEST_FAILED', payload.message || `Request failed (HTTP ${response.status}).`, payload.field, payload);
   return payload as T;
+}
+
+/** Reads a response that sends one JSON object per line, calling `onEvent` as each one arrives. */
+export async function streamApi<T>(path: string, body: unknown, options: { headers?: HeadersInit; signal?: AbortSignal; onEvent: (event: T) => void }): Promise<void> {
+  const headers = new Headers(options.headers);
+  headers.set('Content-Type', 'application/json');
+  const response = await fetch(apiUrl(path), { method: 'POST', credentials: 'include', headers, signal: options.signal, body: JSON.stringify(body) });
+  if (!response.ok || !response.body) {
+    const payload = await response.json().catch(() => ({}));
+    throw new ApiError(response.status, payload.error || 'REQUEST_FAILED', payload.message || `Request failed (HTTP ${response.status}).`);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    const lines = buffer.split('\n');
+    buffer = done ? '' : lines.pop() || '';
+    for (const line of lines) if (line.trim()) options.onEvent(JSON.parse(line) as T);
+    if (done) return;
+  }
 }
