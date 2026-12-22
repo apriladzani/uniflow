@@ -1,8 +1,9 @@
 import { fileURLToPath } from 'node:url';
 
-const assetPath = (name) => fileURLToPath(new URL(`./assets/${name}.png`, import.meta.url));
+const assetPath = (name) => fileURLToPath(new URL(`./assets/${name}`, import.meta.url));
 
 const LOGO_CID = 'brand-logo@uniflow';
+const PHOTO_CID = 'studio-photo@uniflow';
 const FONT = "Inter,'Segoe UI',Helvetica,Arial,sans-serif";
 
 function escapeHtml(value) {
@@ -19,25 +20,25 @@ function brandLogo(logo) {
     };
   }
   return {
-    attachment: { filename: 'logo.png', path: assetPath('logo-clapperboard'), cid: LOGO_CID },
+    attachment: { filename: 'logo.png', path: assetPath('logo-clapperboard.png'), cid: LOGO_CID },
     html: `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="44" height="44" bgcolor="#7ED66F" align="center" valign="middle" style="border-radius:10px;"><img src="cid:${LOGO_CID}" alt="" width="24" height="24" style="display:block;margin:0 auto;border:0;"></td></tr></table>`,
   };
 }
 
 function button(href, label) {
   return `<!--[if mso]>
-      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:48px;width:440px;v-text-anchor:middle;" arcsize="21%" fillcolor="#3A3A38" stroke="f"><w:anchorlock/><center style="color:#FFFFFF;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">${label}</center></v:roundrect>
+      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:48px;width:440px;v-text-anchor:middle;" arcsize="21%" fillcolor="#7ED66F" stroke="f"><w:anchorlock/><center style="color:#17240F;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">${label}</center></v:roundrect>
       <![endif]-->
       <!--[if !mso]><!-- -->
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;"><tr>
-        <td class="em-button" align="center" bgcolor="#3A3A38" style="border-radius:10px;">
-          <a class="em-button-link" href="${href}" style="display:block;padding:16px 24px;font-size:15px;line-height:1;font-weight:600;color:#FFFFFF;text-decoration:none;">${label}</a>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;"><tr>
+        <td align="center" bgcolor="#7ED66F" style="border-radius:10px;">
+          <a href="${href}" style="display:block;padding:16px 24px;font-size:15px;line-height:1;font-weight:600;color:#17240F;text-decoration:none;">${label}</a>
         </td>
       </tr></table>
       <!--<![endif]-->`;
 }
 
-/** Uses the web app's palette (warm neutrals, green accent, charcoal button). Tables and inline CSS, with <style> only for mobile and dark mode. */
+/** Follows the web login page: studio photo, a code box like its fields, and the green button. Tables and inline CSS, with <style> only for mobile and dark mode. */
 export function passwordResetOtpEmail({ email, otp, expiresInMinutes, appUrl, logo = null }) {
   const safeEmail = escapeHtml(email);
   const subject = 'Your UniFlow password reset code';
@@ -59,16 +60,14 @@ export function passwordResetOtpEmail({ email, otp, expiresInMinutes, appUrl, lo
   <style>
     @media (max-width:480px){
       .pad{padding:28px 24px!important}
-      .em-otp{font-size:26px!important;letter-spacing:.25em!important}
+      .em-otp{font-size:24px!important}
     }
     @media (prefers-color-scheme: dark){
       .em-page{background:#1B1B1A!important}
       .em-card{background:#252524!important;border-color:#383836!important}
-      .em-title,.em-strong,.em-link{color:#F1F0EC!important}
+      .em-title,.em-strong,.em-label,.em-link{color:#F1F0EC!important}
       .em-text{color:#B5B3AC!important}
-      .em-otp{background:#24361F!important;border-color:#3F5F37!important;color:#F1F0EC!important}
-      .em-button{background:#F1F0EC!important}
-      .em-button-link{color:#2B2B29!important}
+      .em-otp{background:#1F1F1E!important;border-color:#4A4A47!important;color:#F1F0EC!important}
       .em-rule{border-color:#383836!important}
     }
   </style>
@@ -77,20 +76,22 @@ export function passwordResetOtpEmail({ email, otp, expiresInMinutes, appUrl, lo
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${preheader}</div>
   <table class="em-page" role="presentation" width="100%" bgcolor="#F6F5F2" cellpadding="0" cellspacing="0">
   <tr><td align="center" style="padding:32px 16px;">
-  <table class="em-card" role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;font-family:${FONT};background:#FFFFFF;border:1px solid #E5E3DE;border-radius:16px;">
-    <tr><td class="pad" style="padding:40px;">
+  <table class="em-card" role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;font-family:${FONT};background:#FFFFFF;border:1px solid #E5E3DE;border-radius:16px;overflow:hidden;">
+    <tr><td style="font-size:0;line-height:0;"><img src="cid:${PHOTO_CID}" alt="" width="520" style="display:block;width:100%;height:auto;border:0;border-radius:15px 15px 0 0;"></td></tr>
+    <tr><td class="pad" style="padding:32px 40px 36px;">
       <table role="presentation" cellpadding="0" cellspacing="0"><tr>
         <td valign="middle">${brand.html}</td>
         <td class="em-title" valign="middle" style="padding-left:12px;font-size:16px;font-weight:600;color:#2B2B29;">Uni Inside Media</td>
       </tr></table>
 
-      <h1 class="em-title" style="margin:32px 0 10px;font-size:26px;font-weight:600;line-height:1.2;letter-spacing:-0.02em;color:#2B2B29;">Reset your password</h1>
+      <h1 class="em-title" style="margin:28px 0 10px;font-size:26px;font-weight:600;line-height:1.2;letter-spacing:-0.02em;color:#2B2B29;">Reset your password</h1>
       <p class="em-text" style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#6B6964;">
         Enter this code to reset the password for <strong class="em-strong" style="font-weight:600;color:#2B2B29;">${safeEmail}</strong>. It expires in ${expiresInMinutes} minutes.
       </p>
 
+      <p class="em-label" style="margin:0 0 8px;font-size:14px;font-weight:500;color:#2B2B29;">Your code</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-        <td class="em-otp" align="center" bgcolor="#E6F5E1" style="padding:20px 20px 20px 30px;border:1px solid #B7E3AD;border-radius:12px;font-size:32px;font-weight:600;letter-spacing:.3em;color:#17240F;">${otp}</td>
+        <td class="em-otp" bgcolor="#FFFFFF" style="padding:14px 16px;border:1px solid #D6D3CC;border-radius:10px;font-size:28px;line-height:1.2;font-weight:600;letter-spacing:.2em;color:#2B2B29;">${otp}</td>
       </tr></table>
 
       ${codeUrl ? button(escapeHtml(codeUrl), 'Enter code') : ''}
@@ -117,5 +118,5 @@ Never share this code with anyone. If you didn't ask for it, ignore this email a
 ${codeUrl ? `\nEnter the code here: ${codeUrl}\n` : ''}
 © ${year} Uni Inside Media`;
 
-  return { subject, html, text, attachments: [brand.attachment] };
+  return { subject, html, text, attachments: [brand.attachment, { filename: 'studio.jpg', path: assetPath('studio.jpg'), cid: PHOTO_CID }] };
 }
