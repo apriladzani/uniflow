@@ -477,7 +477,7 @@ const WorkspaceSelectionScreen: React.FC = () => {
 };
 
 const WorkspaceManagementPage: React.FC = () => {
-  const { workspaces, currentWorkspace, selectWorkspace, createWorkspace } = useCMS();
+  const { workspaces, currentWorkspace, selectWorkspace, createWorkspace, members, membersLoading, membersLoadError } = useCMS();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -492,8 +492,6 @@ const WorkspaceManagementPage: React.FC = () => {
     setRole('Creative Coordinator');
     setIsCreateOpen(false);
   };
-
-  const members = currentWorkspace?.members ?? [];
 
   return (
     <div className="space-y-5">
@@ -520,7 +518,8 @@ const WorkspaceManagementPage: React.FC = () => {
         </ul>
 
         {currentWorkspace && (
-          <Panel title={`Members of ${currentWorkspace.name} (${members.length})`}>
+          <Panel title={`Members of ${currentWorkspace.name}${membersLoading || membersLoadError ? '' : ` (${members.length})`}`}>
+            {(membersLoading || membersLoadError) && <p role={membersLoadError ? 'alert' : 'status'} className="px-5 pb-4 text-[13px] text-muted">{membersLoading ? 'Loading members…' : 'Members could not be loaded. Refresh the page to try again.'}</p>}
             <ul className="mt-2 divide-y divide-line border-t border-line">
               {members.map((member) => (
                 <li key={member.id} className="flex items-baseline justify-between gap-3 px-5 py-2.5 text-[13px]">
