@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContaine
 import { Clapperboard, Clock, ReceiptText, Target } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { localDateKey, parseLocalDateTime, shortDate, startOfWeek, weekRangeLabel } from '../../utils/date';
+import { isOverdue } from '../../utils/content';
 import { creditsThisWeek, creditText } from '../../utils/credits';
 import { Avatar, PageHeader, Panel, StatStrip, Tag, Segmented, linkButton, secondaryButton } from '../ui/Page';
 
@@ -26,14 +27,14 @@ export const DashboardView: React.FC = () => {
     .sort((a, b) => a.targetPublishDate.localeCompare(b.targetPublishDate));
 
   const queues: Record<QueueView, typeof open> = {
-    overdue: open.filter((content) => content.targetPublishDate < today),
+    overdue: open.filter((content) => isOverdue(content, today)),
     review: open.filter((content) => content.status === 'Review' || content.status === 'Revision'),
     upcoming: open.filter((content) => content.targetPublishDate >= today),
   };
   const view: QueueView = chosenView ?? (queues.overdue.length ? 'overdue' : queues.review.length ? 'review' : 'upcoming');
   const queue = queues[view];
   const emptyText: Record<QueueView, string> = {
-    overdue: 'Nothing is past its publish date.',
+    overdue: 'Nothing is overdue.',
     review: 'Nothing is waiting for review.',
     upcoming: 'No content is planned from today on.',
   };
@@ -88,7 +89,7 @@ export const DashboardView: React.FC = () => {
         stats={[
           { label: 'Credits this week', value: teamCredits, unit: `of ${weeklyTarget}`, icon: Target, tag: weeklyTarget ? (teamCredits >= weeklyTarget ? { text: 'On target', tone: 'good' } : { text: `${weeklyTarget - teamCredits} to go`, tone: 'warn' }) : undefined },
           { label: 'Open content', value: open.length, unit: open.length === 1 ? 'item' : 'items', icon: Clapperboard },
-          { label: 'Past publish date', value: queues.overdue.length, icon: Clock, tag: queues.overdue.length ? { text: 'Overdue', tone: 'bad' } : { text: 'On time', tone: 'good' } },
+          { label: 'Overdue content', value: queues.overdue.length, icon: Clock, tag: queues.overdue.length ? { text: 'Overdue', tone: 'bad' } : { text: 'On time', tone: 'good' } },
           { label: 'Team debt', value: totalTeamDebt, unit: totalTeamDebt === 1 ? 'credit' : 'credits', icon: ReceiptText },
         ]}
       />
@@ -115,7 +116,7 @@ export const DashboardView: React.FC = () => {
             <ul className="mt-2 divide-y divide-line border-t border-line">
               {queue.slice(0, QUEUE_LIMIT).map((content) => {
                 const owner = members.find((member) => member.id === content.picId);
-                const late = content.targetPublishDate < today;
+                const late = isOverdue(content, today);
                 return (
                   <li key={content.id}>
                     <button type="button" onClick={() => openContent(content.id)} className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors hover:bg-surface-muted">

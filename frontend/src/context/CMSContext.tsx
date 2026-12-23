@@ -18,6 +18,7 @@ import {
 import confetti from 'canvas-confetti';
 import { api } from '../api/client';
 import { localDateKey, localDateTimeValue } from '../utils/date';
+import { isOverdue } from '../utils/content';
 
 interface ToastMessage {
   id: string;
@@ -579,9 +580,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (content) => content.status === 'Review' || content.status === 'Revision'
   ).length;
   const todayStr = localDateKey();
-  const totalOverdueCount = contents.filter(
-    (content) => content.status !== 'Published' && content.targetPublishDate < todayStr
-  ).length;
+  const totalOverdueCount = contents.filter((content) => isOverdue(content, todayStr)).length;
   const totalTeamPublishedCredits = Array.from(memberCreditMap.values()).reduce((memo, item) => memo + item, 0);
   const totalTeamDebt = debtSummaries.reduce((memo, item) => memo + item.currentDebt, 0);
 

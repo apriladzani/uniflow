@@ -3,6 +3,7 @@ import { ChevronLeft, CircleAlert, Clock, Clapperboard, Eye, Plus, Send } from '
 import { useCMS } from '../../context/CMSContext';
 import { ProductionStage, ContentItem } from '../../types/cms';
 import { localDateKey, parseLocalDateTime, shortDate, startOfWeek } from '../../utils/date';
+import { isOverdue as isContentOverdue } from '../../utils/content';
 import { Avatar, FilterPill, StatStrip, Tag, pillSelect } from '../ui/Page';
 
 interface ProductionBoardViewProps {
@@ -34,7 +35,7 @@ export const ProductionBoardView: React.FC<ProductionBoardViewProps> = ({ onOpen
   const myMemberId = members.find((member) => member.id === userProfile.id)?.id;
 
   const isOpen = (content: ContentItem) => content.status !== 'Published';
-  const isOverdue = (content: ContentItem) => isOpen(content) && content.targetPublishDate < today;
+  const isOverdue = (content: ContentItem) => isContentOverdue(content, today);
   const matchesQuick: Record<QuickFilter, (content: ContentItem) => boolean> = {
     overdue: isOverdue,
     week: (content) => isOpen(content) && content.targetPublishDate >= today && content.targetPublishDate <= weekEndKey,
@@ -101,7 +102,7 @@ export const ProductionBoardView: React.FC<ProductionBoardViewProps> = ({ onOpen
     const late = isOverdue(content);
     const previous = STAGES[stageIndex - 1];
     const next = STAGES[stageIndex + 1];
-    const soon = !late && isOpen(content) && content.targetPublishDate <= weekEndKey;
+    const soon = isOpen(content) && content.targetPublishDate >= today && content.targetPublishDate <= weekEndKey;
     return (
       <article key={content.id} className={`rounded-xl bg-surface p-3 shadow-card transition-opacity ${isMatch(content) ? '' : 'opacity-40 focus-within:opacity-100 hover:opacity-100'}`}>
         <div className="flex items-start gap-2.5">
@@ -164,7 +165,7 @@ export const ProductionBoardView: React.FC<ProductionBoardViewProps> = ({ onOpen
         label="Production figures"
         stats={[
           { label: 'In production', value: open.length, unit: open.length === 1 ? 'item' : 'items', icon: Clapperboard },
-          { label: 'Past publish date', value: overdueCount, icon: Clock, tag: overdueCount ? { text: 'Overdue', tone: 'bad' } : { text: 'On time', tone: 'good' } },
+          { label: 'Overdue content', value: overdueCount, icon: Clock, tag: overdueCount ? { text: 'Overdue', tone: 'bad' } : { text: 'On time', tone: 'good' } },
           { label: 'Waiting for review', value: reviewCount, icon: Eye },
           { label: 'Published this week', value: publishedThisWeek, icon: Send },
         ]}

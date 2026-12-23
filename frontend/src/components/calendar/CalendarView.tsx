@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useCMS } from '../../context/CMSContext';
 import { ContentItem } from '../../types/cms';
 import { localDateKey as dateKey, parseLocalDateTime, shortDate, startOfWeek, weekRangeLabel } from '../../utils/date';
+import { isOverdue } from '../../utils/content';
 import { PageHeader, Segmented, pillSelect, linkButton, secondaryButton } from '../ui/Page';
 
 interface CalendarViewProps {
@@ -96,7 +97,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const isPublished = (content: ContentItem) => content.status === 'Published';
   const today = dateKey(new Date());
-  const isLate = (content: ContentItem) => !isPublished(content) && content.targetPublishDate < today;
+  const isLate = (content: ContentItem) => isOverdue(content, today);
 
   const openContent = (id: string) => {
     setSelectedContentId(id);
