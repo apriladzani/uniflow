@@ -5,6 +5,32 @@ import { authenticateSession, requireWorkspacePermission } from '../middleware/w
 export const memberRouter = Router();
 memberRouter.use(authenticateSession);
 
+/**
+ * The role whose permissions decide what this person may do with members, or null when they may not manage them.
+ * Platform admins act as the Owner in workspaces they belong to; everyone else needs members.manage.
+ */
+async function memberManagerRoleId(workspaceId, userId, roleId) {
+  const [[row]] = await pool.execute(
+    `SELECT (SELECT u.is_platform_admin FROM users u WHERE u.id=?) AS is_admin,
+      (SELECT r.id FROM roles r WHERE r.workspace_id=? AND r.role_key='owner' LIMIT 1) AS owner_role_id,
+      EXISTS (SELECT 1 FROM role_permissions p WHERE p.workspace_id=? AND p.role_id=? AND p.permission_key='members.manage') AS allowed`,
+    [userId, workspaceId, workspaceId, roleId]
+  );
+  if (Number(row.is_admin) === 1 && row.owner_role_id) return row.owner_role_id;
+  return Number(row.allowed) === 1 ? roleId : null;
+}
+
+// Runs after requireWorkspacePermission('content.read'), which checks the active membership.
+async function requireMemberManager(request, response, next) {
+  try {
+    request.managerRoleId = await memberManagerRoleId(request.params.workspaceId, request.user.id, request.workspaceMembership.role_id);
+    if (!request.managerRoleId) {
+      return response.status(403).json({ error: 'WORKSPACE_PERMISSION_DENIED', permission: 'members.manage', message: 'Only the workspace owner can manage members.' });
+    }
+    next();
+  } catch (error) { next(error); }
+}
+
 function serializeMember(row) {
   return {
     id: row.id, username: row.username, name: row.display_name, role: row.role_name,
@@ -105,22 +131,23 @@ async function getAssignableRoles(workspaceId, actorRoleId) {
 
 memberRouter.get('/:workspaceId/members', requireWorkspacePermission('content.read'), async (request, response, next) => {
   try {
-    const [members, weeklyCredits, creditHistory] = await Promise.all([
+    const [members, weeklyCredits, creditHistory, managerRoleId] = await Promise.all([
       listMembers(request.params.workspaceId),
       listWeeklyCredits(request.params.workspaceId),
       listCreditHistory(request.params.workspaceId),
+      memberManagerRoleId(request.params.workspaceId, request.user.id, request.workspaceMembership.role_id),
     ]);
-    response.json({ members, weeklyCredits, creditHistory });
+    response.json({ members, weeklyCredits, creditHistory, canManage: Boolean(managerRoleId) });
   }
   catch (error) { next(error); }
 });
 
-memberRouter.get('/:workspaceId/member-roles', requireWorkspacePermission('members.manage'), async (request, response, next) => {
-  try { response.json({ roles: await getAssignableRoles(request.params.workspaceId, request.workspaceMembership.role_id) }); }
+memberRouter.get('/:workspaceId/member-roles', requireWorkspacePermission('content.read'), requireMemberManager, async (request, response, next) => {
+  try { response.json({ roles: await getAssignableRoles(request.params.workspaceId, request.managerRoleId) }); }
   catch (error) { next(error); }
 });
 
-memberRouter.get('/:workspaceId/member-candidates', requireWorkspacePermission('members.manage'), async (request, response, next) => {
+memberRouter.get('/:workspaceId/member-candidates', requireWorkspacePermission('content.read'), requireMemberManager, async (request, response, next) => {
   const term = typeof request.query.q === 'string' ? request.query.q.trim().toLowerCase() : '';
   if (term.length < 2) return response.json({ users: [] });
   if (term.length > 40) return response.status(400).json({ error: 'VALIDATION_ERROR', message: 'Search query is too long.' });
@@ -142,7 +169,7 @@ memberRouter.get('/:workspaceId/member-candidates', requireWorkspacePermission('
   } catch (error) { next(error); }
 });
 
-memberRouter.post('/:workspaceId/members', requireWorkspacePermission('members.manage'), async (request, response, next) => {
+memberRouter.post('/:workspaceId/members', requireWorkspacePermission('content.read'), requireMemberManager, async (request, response, next) => {
   const { userId, roleId } = request.body || {};
   const weeklyTarget = Number(request.body?.weeklyTarget ?? 2);
   if (typeof userId !== 'string' || typeof roleId !== 'string' || !Number.isFinite(weeklyTarget) || weeklyTarget < 1 || weeklyTarget > 10) {
@@ -162,7 +189,7 @@ memberRouter.post('/:workspaceId/members', requireWorkspacePermission('members.m
                AND actor_permission.role_id=? AND actor_permission.permission_key=candidate.permission_key
            )
        ) LIMIT 1`,
-      [workspaceId, roleId, request.workspaceMembership.role_id]
+      [workspaceId, roleId, request.managerRoleId]
     );
     if (!roles.length) {
       await connection.rollback();
@@ -195,7 +222,7 @@ memberRouter.post('/:workspaceId/members', requireWorkspacePermission('members.m
   } finally { connection?.release(); }
 });
 
-memberRouter.patch('/:workspaceId/members/:memberId', requireWorkspacePermission('members.manage'), async (request, response, next) => {
+memberRouter.patch('/:workspaceId/members/:memberId', requireWorkspacePermission('content.read'), requireMemberManager, async (request, response, next) => {
   const { roleId, weeklyTarget, active } = request.body || {};
   const workspaceId = request.params.workspaceId;
   const memberId = request.params.memberId;
@@ -215,7 +242,7 @@ memberRouter.patch('/:workspaceId/members/:memberId', requireWorkspacePermission
     );
     if (!memberRows.length) {
       await connection.rollback();
-      return response.status(404).json({ error: 'MEMBER_NOT_FOUND' });
+      return response.status(404).json({ error: 'MEMBER_NOT_FOUND', message: 'This person is no longer in the workspace.' });
     }
     const nextRoleId = roleId || memberRows[0].role_id;
     if (memberId === workspaceRows[0]?.owner_user_id && (nextRoleId !== memberRows[0].role_id || active === false)) {
@@ -231,15 +258,15 @@ memberRouter.patch('/:workspaceId/members/:memberId', requireWorkspacePermission
                AND actor_permission.role_id=? AND actor_permission.permission_key=candidate.permission_key
            )
        ) LIMIT 1`,
-      [workspaceId, nextRoleId, request.workspaceMembership.role_id]
+      [workspaceId, nextRoleId, request.managerRoleId]
     );
     if (!roles.length) {
       await connection.rollback();
-      return response.status(403).json({ error: 'ROLE_NOT_ASSIGNABLE' });
+      return response.status(403).json({ error: 'ROLE_NOT_ASSIGNABLE', message: 'This member or role has permissions you do not have, so you cannot change it.' });
     }
     await connection.execute(
       'UPDATE workspace_members SET role_id=?,weekly_target=?,status=? WHERE workspace_id=? AND user_id=?',
-      [nextRoleId, Number(weeklyTarget ?? memberRows[0].weekly_target), active === false ? 'suspended' : 'active', workspaceId, memberId]
+      [nextRoleId, Number(weeklyTarget ?? memberRows[0].weekly_target), active == null ? memberRows[0].status : active ? 'active' : 'suspended', workspaceId, memberId]
     );
     await connection.commit();
     response.json({ members: await listMembers(workspaceId) });

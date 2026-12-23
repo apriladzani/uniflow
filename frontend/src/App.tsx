@@ -318,7 +318,6 @@ const WorkspaceSelectionScreen: React.FC = () => {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [role, setRole] = useState('Creative Coordinator');
   const [inviteCode, setInviteCode] = useState('');
   const [joinError, setJoinError] = useState('');
 
@@ -340,12 +339,11 @@ const WorkspaceSelectionScreen: React.FC = () => {
     event.preventDefault();
     if (!name.trim()) return;
     setWorkspaceLoading(true);
-    try { await createWorkspace({ name: name.trim(), description: description.trim(), role }); }
+    try { await createWorkspace({ name: name.trim(), description: description.trim() }); }
     catch (error) { setJoinError(error instanceof ApiError ? error.message : 'Unable to create workspace. Please try again.'); }
     finally { setWorkspaceLoading(false); }
     setName('');
     setDescription('');
-    setRole('Creative Coordinator');
     setIsCreateOpen(false);
   };
 
@@ -450,20 +448,6 @@ const WorkspaceSelectionScreen: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">Your role</label>
-                <select
-                  value={role}
-                  onChange={(event) => setRole(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20"
-                >
-                  <option value="Owner">Owner</option>
-                  <option value="Workspace Manager">Workspace Manager</option>
-                  <option value="Creative Coordinator">Creative Coordinator</option>
-                  <option value="Editor">Editor</option>
-                </select>
-              </div>
-
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setIsCreateOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700">Cancel</button>
                 <button type="submit" className="rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-on-action hover:bg-action-hover">Create workspace</button>
@@ -481,15 +465,13 @@ const WorkspaceManagementPage: React.FC = () => {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [role, setRole] = useState('Creative Coordinator');
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return;
-    try { await createWorkspace({ name: name.trim(), description: description.trim(), role }); } catch { return; }
+    try { await createWorkspace({ name: name.trim(), description: description.trim() }); } catch { return; }
     setName('');
     setDescription('');
-    setRole('Creative Coordinator');
     setIsCreateOpen(false);
   };
 
@@ -562,20 +544,6 @@ const WorkspaceManagementPage: React.FC = () => {
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20"
                   placeholder="Describe this workspace"
                 />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">Your role</label>
-                <select
-                  value={role}
-                  onChange={(event) => setRole(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20"
-                >
-                  <option value="Owner">Owner</option>
-                  <option value="Workspace Manager">Workspace Manager</option>
-                  <option value="Creative Coordinator">Creative Coordinator</option>
-                  <option value="Editor">Editor</option>
-                </select>
               </div>
 
               <div className="flex justify-end gap-3 pt-2">

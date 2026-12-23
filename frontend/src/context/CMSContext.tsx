@@ -112,13 +112,15 @@ interface CMSContextType {
   logout: () => Promise<void>;
   setShowWorkspacePicker: (value: boolean) => void;
   selectWorkspace: (workspaceId: string) => void;
-  createWorkspace: (data: { name: string; description: string; role: string; accent?: string }) => Promise<WorkspaceRecord>;
+  createWorkspace: (data: { name: string; description: string; accent?: string }) => Promise<WorkspaceRecord>;
   joinWorkspace: (inviteCode: string) => Promise<void>;
   authLoading: boolean;
   contentLoading: boolean;
   membersLoading: boolean;
   contentLoadError: string;
   membersLoadError: string;
+  /** The signed-in person may add, edit and deactivate members of the open workspace. */
+  canManageMembers: boolean;
   searchMemberCandidates: (query: string) => Promise<MemberCandidate[]>;
   getAssignableMemberRoles: () => Promise<WorkspaceRoleOption[]>;
 
@@ -214,6 +216,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [membersLoading, setMembersLoading] = useState(false);
   const [contentLoadError, setContentLoadError] = useState('');
   const [membersLoadError, setMembersLoadError] = useState('');
+  const [canManageMembers, setCanManageMembers] = useState(false);
 
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(() => {
     try {
@@ -350,6 +353,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!isAuthenticated || !activeWorkspaceId) {
       setContents([]);
       setMembers([]);
+      setCanManageMembers(false);
       setWeeklyCreditHistory([]);
       setCreditHistory([]);
       setContentLoading(false);
@@ -359,6 +363,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let cancelled = false;
     setContents([]);
     setMembers([]);
+    setCanManageMembers(false);
     setWeeklyCreditHistory([]);
     setCreditHistory([]);
     setContentLoadError('');
@@ -368,7 +373,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const requestRevision = contentRevision.current;
     Promise.all([
       api<{ contents: ContentItem[] }>(contentEndpoint(activeWorkspaceId)),
-      api<{ members: Member[]; weeklyCredits: WeeklyCreditSummary[]; creditHistory: ContentCreditHistory[] }>(memberEndpoint(activeWorkspaceId)),
+      api<{ members: Member[]; weeklyCredits: WeeklyCreditSummary[]; creditHistory: ContentCreditHistory[]; canManage?: boolean }>(memberEndpoint(activeWorkspaceId)),
     ]).then(([contentResult, memberResult]) => {
       if (cancelled || requestRevision !== contentRevision.current) return;
       // The endpoint is workspace scoped; keep the workspace key explicit in UI state too.
@@ -377,6 +382,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .map((item) => ({ ...item, workspaceId: activeWorkspaceId }));
       setContents(workspaceContents);
       setMembers(memberResult.members);
+      setCanManageMembers(Boolean(memberResult.canManage));
       setWeeklyCreditHistory(memberResult.weeklyCredits || []);
       setCreditHistory(memberResult.creditHistory || []);
       setSelectedContentId((previous) => workspaceContents.some((item) => item.id === previous)
@@ -500,7 +506,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('info', 'Active workspace changed', `${nextWorkspace.name} was selected.`);
   };
 
-  const createWorkspace = async (data: { name: string; description: string; role: string; accent?: string }) => {
+  const createWorkspace = async (data: { name: string; description: string; accent?: string }) => {
     const { workspace: row } = await api<{ workspace: { id: string; slug: string; name: string; description: string; role: string; memberCount: number; contentCount: number } }>('/workspaces', { method: 'POST', body: JSON.stringify({ name: data.name, description: data.description }) });
     const newWorkspace: WorkspaceRecord = {
       id: row.id,
@@ -658,7 +664,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const [result, memberResult] = await Promise.all([
         api<{ contents: ContentItem[] }>(contentEndpoint(workspaceId)),
-        api<{ members: Member[]; weeklyCredits: WeeklyCreditSummary[]; creditHistory: ContentCreditHistory[] }>(memberEndpoint(workspaceId)),
+        api<{ members: Member[]; weeklyCredits: WeeklyCreditSummary[]; creditHistory: ContentCreditHistory[]; canManage?: boolean }>(memberEndpoint(workspaceId)),
       ]);
       if (activeWorkspaceIdRef.current !== workspaceId || contentRevision.current !== expectedRevision) return;
       const workspaceContents = result.contents
@@ -666,6 +672,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .map((item) => ({ ...item, workspaceId }));
       setContents(workspaceContents);
       setMembers(memberResult.members);
+      setCanManageMembers(Boolean(memberResult.canManage));
       setWeeklyCreditHistory(memberResult.weeklyCredits || []);
       setCreditHistory(memberResult.creditHistory || []);
       setWorkspaces((previous) => previous.map((workspace) => workspace.id === workspaceId
@@ -1094,6 +1101,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         membersLoading,
         contentLoadError,
         membersLoadError,
+        canManageMembers,
         searchMemberCandidates,
         getAssignableMemberRoles,
         addContent,

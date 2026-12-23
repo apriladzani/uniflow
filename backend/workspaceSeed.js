@@ -9,9 +9,7 @@ export async function createWorkspaceRecord(connection, { id = randomUUID(), nam
   const workspaceId = id;
   const workspaceSlug = await uniqueWorkspaceSlug(connection, name);
   await connection.execute('INSERT INTO workspaces (id, slug, name, description, owner_user_id) VALUES (?, ?, ?, ?, ?)', [workspaceId, workspaceSlug, name, description || null, ownerUserId]);
-  const roles = [
-    ['owner', 'Owner'], ['manager', 'Workspace Manager'], ['coordinator', 'Creative Coordinator'], ['editor', 'Editor'],
-  ];
+  const roles = [['owner', 'Owner'], ['member', 'Member']];
   const roleIds = {};
   for (const [key, label] of roles) {
     const id = randomUUID(); roleIds[key] = id;
@@ -21,9 +19,7 @@ export async function createWorkspaceRecord(connection, { id = randomUUID(), nam
   for (const key of permissionKeys) await connection.execute('INSERT IGNORE INTO permissions (permission_key, description) VALUES (?, ?)', [key, key.replace('.', ' ')]);
   const grants = {
     owner: permissionKeys,
-    manager: permissionKeys.filter((key) => key !== 'workspace.manage'),
-    coordinator: ['content.read', 'content.write', 'media.manage', 'reviews.manage', 'publishing.manage'],
-    editor: ['content.read', 'content.write', 'media.manage'],
+    member: ['content.read', 'content.write', 'media.manage'],
   };
   for (const [key, keys] of Object.entries(grants)) {
     for (const permission of keys) await connection.execute('INSERT INTO role_permissions (workspace_id, role_id, permission_key) VALUES (?, ?, ?)', [workspaceId, roleIds[key], permission]);

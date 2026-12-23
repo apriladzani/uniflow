@@ -43,6 +43,7 @@ const passwordResetMigrationVersion = '013_password_reset_otps';
 const passwordResetTokenMigrationVersion = '014_password_reset_tokens';
 const platformAdminMigrationVersion = '015_platform_admin';
 const aiCredentialsMigrationVersion = '016_ai_provider_credentials';
+const ownerMemberRolesMigrationVersion = '017_owner_member_roles';
 const expectedTables = [
   'schema_migrations', 'users', 'user_sessions', 'workspaces', 'roles', 'permissions',
   'role_permissions', 'workspace_members', 'workspace_invitations', 'workflow_stages',
@@ -427,6 +428,31 @@ try {
     await connection.execute('INSERT INTO schema_migrations (version, name) VALUES (?, ?)', [aiCredentialsMigrationVersion, 'Encrypted AI provider keys per workspace']);
   }
 
+  const [[ownerMemberRolesMigration]] = await connection.execute(
+    'SELECT version FROM schema_migrations WHERE version = ? LIMIT 1', [ownerMemberRolesMigrationVersion]
+  );
+  if (!ownerMemberRolesMigration) {
+    // Workspaces keep two roles, Owner and Member. Editor becomes Member under the same id, so its
+    // people and permissions stay as they are. Everyone else on an old role moves to Member.
+    await connection.beginTransaction();
+    try {
+      await connection.query(`UPDATE roles e LEFT JOIN roles m ON m.workspace_id=e.workspace_id AND m.role_key='member'
+        SET e.role_key='member', e.name='Member' WHERE e.role_key='editor' AND m.id IS NULL`);
+      for (const table of ['workspace_members', 'workspace_invitations']) {
+        await connection.query(`UPDATE ${table} t
+          JOIN roles old ON old.workspace_id=t.workspace_id AND old.id=t.role_id AND old.role_key IN ('manager','coordinator','editor')
+          JOIN roles m ON m.workspace_id=t.workspace_id AND m.role_key='member' SET t.role_id=m.id`);
+      }
+      // The foreign keys refuse this if anyone still holds an old role, and the transaction rolls back.
+      await connection.query("DELETE FROM roles WHERE role_key IN ('manager','coordinator','editor')");
+      await connection.execute('INSERT INTO schema_migrations (version, name) VALUES (?, ?)', [ownerMemberRolesMigrationVersion, 'Workspace roles reduced to Owner and Member']);
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    }
+  }
+
   const [[fkCountRow]] = await connection.query(
     `SELECT COUNT(*) AS count FROM information_schema.TABLE_CONSTRAINTS
      WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY'`
@@ -449,7 +475,7 @@ try {
     additiveTablesCreated: ['storyboard_scene_media_links', 'media_upload_requests', 'workspace_cdn_roots'],
     totalCmsTables: expectedTables.length + 3,
     foreignKeyCount,
-    migrationRecorded: [migrationVersion, usernameMigrationVersion, storyboardMigrationVersion, footageMigrationVersion, virtualMediaMigrationVersion, cdnParentMigrationVersion, uploadIdempotencyMigrationVersion, workspaceCdnRootsMigrationVersion, publicationCreditsMigrationVersion, slugRoutingMigrationVersion, userProfileMigrationVersion, googleAuthMigrationVersion, passwordResetMigrationVersion, passwordResetTokenMigrationVersion, platformAdminMigrationVersion, aiCredentialsMigrationVersion],
+    migrationRecorded: [migrationVersion, usernameMigrationVersion, storyboardMigrationVersion, footageMigrationVersion, virtualMediaMigrationVersion, cdnParentMigrationVersion, uploadIdempotencyMigrationVersion, workspaceCdnRootsMigrationVersion, publicationCreditsMigrationVersion, slugRoutingMigrationVersion, userProfileMigrationVersion, googleAuthMigrationVersion, passwordResetMigrationVersion, passwordResetTokenMigrationVersion, platformAdminMigrationVersion, aiCredentialsMigrationVersion, ownerMemberRolesMigrationVersion],
     usernameColumnAdded: true,
     backfilledVerifiedPublications,
     backfilledContentCredits,

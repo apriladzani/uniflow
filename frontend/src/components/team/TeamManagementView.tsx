@@ -14,6 +14,7 @@ export const TeamManagementView: React.FC = () => {
     debtSummaries,
     membersLoading,
     membersLoadError,
+    canManageMembers,
     searchMemberCandidates,
     getAssignableMemberRoles,
   } = useCMS();
@@ -57,7 +58,7 @@ export const TeamManagementView: React.FC = () => {
     getAssignableMemberRoles().then((availableRoles) => {
       if (cancelled) return;
       setRoles(availableRoles);
-      setRoleId((current) => current || editingMember?.roleId || availableRoles.find((item) => item.role_key === 'editor')?.id || availableRoles[0]?.id || '');
+      setRoleId((current) => current || editingMember?.roleId || availableRoles.find((item) => item.role_key === 'member')?.id || availableRoles[0]?.id || '');
     }).catch((error) => {
       if (!cancelled) setFormError(error instanceof ApiError ? error.message : 'Workspace roles could not be loaded.');
     });
@@ -114,9 +115,10 @@ export const TeamManagementView: React.FC = () => {
   return (
     <div className="space-y-5">
       <PageHeader title="Team" detail={!membersLoading && !membersLoadError ? `${activeCount} active of ${members.length} ${members.length === 1 ? 'member' : 'members'}` : undefined}>
-        <button type="button" onClick={handleOpenAdd} className={primaryButton}>Add member</button>
+        {canManageMembers && <button type="button" onClick={handleOpenAdd} className={primaryButton}>Add member</button>}
       </PageHeader>
 
+      {!membersLoading && !membersLoadError && !canManageMembers && <p className="text-sm text-muted">Only the workspace owner can manage members.</p>}
       {membersLoading && <p role="status" className="text-sm text-muted">Loading members…</p>}
       {!membersLoading && membersLoadError && <p role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{membersLoadError}</p>}
       {!membersLoading && !membersLoadError && members.length === 0 && <p className="rounded-xl bg-surface shadow-card px-5 py-8 text-sm text-muted">No members in this workspace yet. Add someone who already has an account.</p>}
@@ -132,7 +134,7 @@ export const TeamManagementView: React.FC = () => {
                 <th className="px-3 py-3 text-right font-medium">Credits, all time</th>
                 <th className="px-3 py-3 text-right font-medium">Debt</th>
                 <th className="px-3 py-3 text-right font-medium">Open content</th>
-                <th className="px-5 py-3"><span className="sr-only">Actions</span></th>
+                {canManageMembers && <th className="px-5 py-3"><span className="sr-only">Actions</span></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -156,12 +158,12 @@ export const TeamManagementView: React.FC = () => {
                     <td className="px-3 py-3 text-right tabular-nums text-ink">{summary?.eligibleCredits || 0}</td>
                     <td className={`px-3 py-3 text-right tabular-nums ${debt > 0 ? 'font-medium text-rose-700' : 'text-ink'}`}>{debt}</td>
                     <td className="px-3 py-3 text-right tabular-nums text-ink" title={openContents.map((c) => c.title).join('\n') || undefined}>{openContents.length}</td>
-                    <td className="whitespace-nowrap px-5 py-3 text-right">
+                    {canManageMembers && <td className="whitespace-nowrap px-5 py-3 text-right">
                       <button type="button" onClick={() => handleOpenEdit(member)} aria-label={`Edit ${member.name}`} className={linkButton}>Edit</button>
                       <button type="button" onClick={() => { void toggleMemberActive(member.id); }} aria-label={`${member.active ? 'Deactivate' : 'Activate'} ${member.name}`} className={`${linkButton} ml-4`}>
                         {member.active ? 'Deactivate' : 'Activate'}
                       </button>
-                    </td>
+                    </td>}
                   </tr>
                 );
               })}

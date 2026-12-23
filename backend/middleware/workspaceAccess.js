@@ -38,7 +38,7 @@ export function requireWorkspacePermission(permissionKey) {
         'SELECT 1 FROM role_permissions WHERE workspace_id=? AND role_id=? AND permission_key=? LIMIT 1',
         [workspaceId, memberships[0].role_id, permissionKey]
       );
-      if (!permissions.length) return response.status(403).json({ error: 'WORKSPACE_PERMISSION_DENIED', permission: permissionKey });
+      if (!permissions.length) return response.status(403).json({ error: 'WORKSPACE_PERMISSION_DENIED', permission: permissionKey, message: "Your role in this workspace doesn't allow this. Ask the workspace owner." });
       next();
     } catch (error) { next(error); }
   };
