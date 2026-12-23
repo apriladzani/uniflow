@@ -286,7 +286,7 @@ export const SettingsView: React.FC = () => {
       <Segmented<SectionId> label="Settings section" value={activeSection} options={sections} onChange={setActiveSection} />
 
       {!canManage && activeSection !== 'cdn' && (
-        <p className="text-[13px] text-muted">You can view these settings but not change them. Ask a workspace owner or manager.</p>
+        <p className="text-[13px] text-muted">Only the workspace owner can change these settings.{activeSection === 'ai' && ' Admins can still manage the API keys.'}</p>
       )}
 
       {activeSection === 'general' && (

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticateSession, requireWorkspacePermission } from '../middleware/workspaceAccess.js';
 import { AiError } from '../ai/errors.js';
 import { aiProviders, deleteCredential, describeProviders, saveCredential, testProvider } from '../ai/index.js';
+import { pool } from '../db.js';
 import { hasPermission } from './settings.js';
 
 export const aiProvidersRouter = Router();
@@ -29,15 +30,32 @@ function readKey(value, provider) {
   return key;
 }
 
+// Platform admins can manage AI keys in workspaces they belong to, whatever their role there.
+// Runs after requireWorkspacePermission('content.read'), which checks the active membership.
+async function canManageKeys(request) {
+  if (await hasPermission(request.params.workspaceId, request.workspaceMembership.role_id, 'settings.manage')) return true;
+  const [[user]] = await pool.execute('SELECT is_platform_admin FROM users WHERE id=? LIMIT 1', [request.user.id]);
+  return Number(user?.is_platform_admin) === 1;
+}
+
+async function requireKeyManager(request, response, next) {
+  try {
+    if (!await canManageKeys(request)) {
+      return response.status(403).json({ error: 'WORKSPACE_PERMISSION_DENIED', permission: 'settings.manage', message: 'Only the workspace owner or an admin can manage AI keys.' });
+    }
+    next();
+  } catch (error) { next(error); }
+}
+
 aiProvidersRouter.get('/:workspaceId/ai-providers', requireWorkspacePermission('content.read'), async (request, response, next) => {
   const { workspaceId } = request.params;
   try {
-    const canManage = await hasPermission(workspaceId, request.workspaceMembership.role_id, 'settings.manage');
+    const canManage = await canManageKeys(request);
     response.json(await describeProviders(workspaceId, { canManage }));
   } catch (error) { next(error); }
 });
 
-aiProvidersRouter.put('/:workspaceId/ai-providers/:provider/key', requireWorkspacePermission('settings.manage'), async (request, response, next) => {
+aiProvidersRouter.put('/:workspaceId/ai-providers/:provider/key', requireWorkspacePermission('content.read'), requireKeyManager, async (request, response, next) => {
   const { workspaceId, provider } = request.params;
   try {
     await saveCredential(workspaceId, provider, readKey(request.body?.apiKey, provider), request.user.id);
@@ -45,7 +63,7 @@ aiProvidersRouter.put('/:workspaceId/ai-providers/:provider/key', requireWorkspa
   } catch (error) { sendAiError(error, response, next); }
 });
 
-aiProvidersRouter.delete('/:workspaceId/ai-providers/:provider/key', requireWorkspacePermission('settings.manage'), async (request, response, next) => {
+aiProvidersRouter.delete('/:workspaceId/ai-providers/:provider/key', requireWorkspacePermission('content.read'), requireKeyManager, async (request, response, next) => {
   const { workspaceId, provider } = request.params;
   try {
     await deleteCredential(workspaceId, provider);
@@ -54,7 +72,7 @@ aiProvidersRouter.delete('/:workspaceId/ai-providers/:provider/key', requireWork
 });
 
 // A failed test is a normal answer (200 with ok: false), so the page can show the reason.
-aiProvidersRouter.post('/:workspaceId/ai-providers/:provider/test', requireWorkspacePermission('settings.manage'), async (request, response, next) => {
+aiProvidersRouter.post('/:workspaceId/ai-providers/:provider/test', requireWorkspacePermission('content.read'), requireKeyManager, async (request, response, next) => {
   const { workspaceId, provider } = request.params;
   try {
     const typedKey = request.body?.apiKey ? readKey(request.body.apiKey, provider) : '';

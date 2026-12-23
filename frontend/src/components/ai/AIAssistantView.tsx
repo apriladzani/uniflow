@@ -245,7 +245,7 @@ export const AIAssistantView: React.FC = () => {
         {aiState && provider === 'gemini' && !providerStatus?.configured && !canSaveKey && (
           <div className="text-[13px] text-muted">
             <p>Google Gemini has no API key yet.</p>
-            {aiState.canManage ? <button type="button" onClick={() => setActiveTab('settings')} className={`${linkButton} mt-1`}>Add it in Settings</button> : <p>Ask someone who manages settings to add it.</p>}
+            {aiState.canManage ? <button type="button" onClick={() => setActiveTab('settings')} className={`${linkButton} mt-1`}>Add it in Settings</button> : <p>Ask the workspace owner or an admin to add it.</p>}
           </div>
         )}
       </section>

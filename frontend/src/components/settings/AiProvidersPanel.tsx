@@ -126,7 +126,7 @@ export const ProviderBlock: React.FC<{
           <p role="status" className={`text-[13px] ${result?.ok ? 'text-emerald-800' : 'text-rose-800'} ${result || lastFailure ? '' : 'sr-only'}`}>{result?.message || lastFailure}</p>
         </>
       ) : (
-        <p className="text-[13px] text-muted">Only people who manage settings can change this key.</p>
+        <p className="text-[13px] text-muted">Only the workspace owner or an admin can change this key.</p>
       )}
     </form>
   );
