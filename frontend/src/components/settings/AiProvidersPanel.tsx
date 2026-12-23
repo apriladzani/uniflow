@@ -11,7 +11,7 @@ const KEY_HELP: Record<AiProviderStatus['id'], string> = {
   gemini: 'Create one in Google AI Studio. A new key can take a minute to start working.',
 };
 
-const ProviderBlock: React.FC<{
+export const ProviderBlock: React.FC<{
   provider: AiProviderStatus;
   state: AiProvidersState;
   isDefault: boolean;
@@ -21,11 +21,19 @@ const ProviderBlock: React.FC<{
   const { showToast } = useCMS();
   const [key, setKey] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [busy, setBusy] = useState<'save' | 'test' | 'remove' | null>(null);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const path = `${providersPath(workspaceId)}/${provider.id}`;
   const inputId = `ai-key-${provider.id}`;
+  const showInput = !provider.configured || replacing;
   const browserKey = provider.id === 'claude' && !provider.configured ? localStorage.getItem(BROWSER_CLAUDE_KEY) : null;
+
+  const closeInput = () => {
+    setKey('');
+    setShowKey(false);
+    setReplacing(false);
+  };
 
   const run = async (kind: 'save' | 'test' | 'remove', action: () => Promise<void>) => {
     setBusy(kind);
@@ -43,8 +51,7 @@ const ProviderBlock: React.FC<{
     event.preventDefault();
     void run('save', async () => {
       onChange(await api<AiProvidersState>(`${path}/key`, { method: 'PUT', body: JSON.stringify({ apiKey: key.trim() }) }));
-      setKey('');
-      setShowKey(false);
+      closeInput();
       showToast('success', 'API key saved', `The ${provider.label} key is stored encrypted for this workspace.`);
     });
   };
@@ -62,6 +69,7 @@ const ProviderBlock: React.FC<{
     if (!confirm(`Remove the saved ${provider.label} API key? AI features using ${provider.label} stop working for this workspace.`)) return;
     void run('remove', async () => {
       onChange(await api<AiProvidersState>(`${path}/key`, { method: 'DELETE' }));
+      closeInput();
     });
   };
 
@@ -80,7 +88,7 @@ const ProviderBlock: React.FC<{
       </div>
       {state.canManage ? (
         <>
-          <div>
+          {showInput ? <div>
             <label htmlFor={inputId} className={fieldLabel}>{provider.label} API key</label>
             <div className="relative">
               <input
@@ -88,7 +96,8 @@ const ProviderBlock: React.FC<{
                 type={showKey ? 'text' : 'password'}
                 value={key}
                 onChange={(e) => { setKey(e.target.value); setResult(null); }}
-                placeholder={provider.configured ? `Saved key ending in ${provider.keyHint}` : 'Paste the API key'}
+                placeholder="Paste the API key"
+                autoFocus={replacing}
                 autoComplete="off"
                 spellCheck={false}
                 className={`${field} pr-10`}
@@ -98,16 +107,21 @@ const ProviderBlock: React.FC<{
               </button>
             </div>
             <p className="mt-1 text-[13px] text-muted">
-              {provider.configured ? 'Paste a new key to replace the saved one. The saved key is never shown again.' : KEY_HELP[provider.id]}
+              {provider.configured ? `The saved key ending in ${provider.keyHint} stays in use until you save a new one.` : KEY_HELP[provider.id]}
             </p>
             {browserKey && !key && (
               <button type="button" onClick={() => setKey(browserKey)} className={`${linkButton} mt-1`}>Fill in the Claude key saved in this browser</button>
             )}
-          </div>
+          </div> : (
+            <p className="text-sm text-ink">Key ending in {provider.keyHint} is saved. You do not need to enter it again.</p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
-            <button type="submit" disabled={Boolean(busy) || !key.trim() || !state.storageReady} className={primaryButton}>{busy === 'save' ? 'Saving…' : 'Save key'}</button>
+            {showInput && <button type="submit" disabled={Boolean(busy) || !key.trim() || !state.storageReady} className={primaryButton}>{busy === 'save' ? 'Saving…' : 'Save key'}</button>}
             <button type="button" onClick={test} disabled={Boolean(busy) || (!key.trim() && !provider.configured)} className={secondaryButton}>{busy === 'test' ? 'Testing…' : 'Test connection'}</button>
-            {provider.configured && <button type="button" onClick={remove} disabled={Boolean(busy)} className={linkButton}>Remove key</button>}
+            {provider.configured && (replacing
+              ? <button type="button" onClick={() => { closeInput(); setResult(null); }} disabled={Boolean(busy)} className={linkButton}>Cancel</button>
+              : <button type="button" onClick={() => { setReplacing(true); setResult(null); }} disabled={Boolean(busy)} className={linkButton}>Replace key</button>)}
+            {provider.configured && !replacing && <button type="button" onClick={remove} disabled={Boolean(busy)} className={linkButton}>Remove key</button>}
           </div>
           <p role="status" className={`text-[13px] ${result?.ok ? 'text-emerald-800' : 'text-rose-800'} ${result || lastFailure ? '' : 'sr-only'}`}>{result?.message || lastFailure}</p>
         </>

@@ -9,6 +9,7 @@ import { localDateKey } from '../../utils/date';
 import { AiProviderId, ContentItem, PlatformType, Scene } from '../../types/cms';
 import { api } from '../../api/client';
 import { BROWSER_CLAUDE_KEY, useAiProviders } from '../../api/aiProviders';
+import { ProviderBlock } from '../settings/AiProvidersPanel';
 import { AgentRun } from './AgentRun';
 import { PageHeader, Segmented, linkButton, primaryButton, secondaryButton } from '../ui/Page';
 
@@ -37,7 +38,7 @@ export const AIAssistantView: React.FC = () => {
 
   const [activeTool, setActiveTool] = useState<Tool>('agent');
   const [apiKey, setApiKey] = useState(() => localStorage.getItem(BROWSER_CLAUDE_KEY) || '');
-  const { state: aiState, error: aiError, reload: reloadProviders } = useAiProviders(activeWorkspaceId);
+  const { state: aiState, setState: setAiState, error: aiError, reload: reloadProviders } = useAiProviders(activeWorkspaceId);
   const [chosenProvider, setChosenProvider] = useState<AiProviderId | null>(null);
   const [agentRunning, setAgentRunning] = useState(false);
   const [showKey, setShowKey] = useState(false);
@@ -60,6 +61,8 @@ export const AIAssistantView: React.FC = () => {
   const providerLabel = provider === 'gemini' ? 'Google Gemini' : 'Claude';
   // The older per-person Claude key only matters until the workspace saves its own.
   const needsBrowserKey = provider === 'claude' && (aiState !== null || Boolean(aiError)) && !providerStatus?.configured;
+  // People who manage settings save the key for the workspace right here; it is entered once.
+  const canSaveKey = Boolean(aiState?.canManage && aiState.storageReady && providerStatus && !providerStatus.configured);
   const ready = Boolean(providerStatus?.configured) || (needsBrowserKey && Boolean(apiKey.trim()));
   const keyHeaders: Record<string, string> = needsBrowserKey && apiKey.trim() ? { 'x-anthropic-api-key': apiKey.trim() } : {};
 
@@ -213,7 +216,12 @@ export const AIAssistantView: React.FC = () => {
           {providerStatus?.configured && <p className="mt-1 text-xs text-muted">Uses the key saved for this workspace.</p>}
           {aiError && <p className="mt-1 text-xs text-muted">Provider status could not be loaded. {aiError} <button type="button" onClick={() => void reloadProviders()} className={linkButton}>Try again</button></p>}
         </div>
-        {needsBrowserKey && (
+        {canSaveKey && aiState && providerStatus && (
+          <div className="-mt-1 -mb-4">
+            <ProviderBlock key={`${activeWorkspaceId}-${provider}`} provider={providerStatus} state={aiState} isDefault={false} workspaceId={activeWorkspaceId} onChange={setAiState} />
+          </div>
+        )}
+        {needsBrowserKey && !canSaveKey && (
           <div>
             <label htmlFor="ai-api-key" className={labelClass}>Claude API key</label>
             <div className="relative">
@@ -234,7 +242,7 @@ export const AIAssistantView: React.FC = () => {
             <p className="mt-1 text-xs text-muted">Saved in this browser only. A key saved in Settings replaces it for everyone.</p>
           </div>
         )}
-        {aiState && provider === 'gemini' && !providerStatus?.configured && (
+        {aiState && provider === 'gemini' && !providerStatus?.configured && !canSaveKey && (
           <div className="text-[13px] text-muted">
             <p>Google Gemini has no API key yet.</p>
             {aiState.canManage ? <button type="button" onClick={() => setActiveTab('settings')} className={`${linkButton} mt-1`}>Add it in Settings</button> : <p>Ask someone who manages settings to add it.</p>}
